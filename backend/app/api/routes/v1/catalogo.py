@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from app.db.session import DbSession
 from app.models import Categoria, Desenho
+from app.models.tag import normalizar_nome_tag
 from app.schemas.desenho import (
     CATALOG_DEFAULT_PAGE_SIZE,
     CATALOG_MAX_PAGE_SIZE,
@@ -15,6 +16,7 @@ from app.schemas.desenho import (
     CategoriaDetalheResponse,
     DesenhoCardResponse,
 )
+from app.schemas.tag import TagResumoResponse
 
 router = APIRouter(prefix="/catalogo", tags=["catálogo"])
 
@@ -31,11 +33,19 @@ def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
 
 
 def _card_desenho(desenho: Desenho) -> DesenhoCardResponse:
+    tags = sorted(
+        desenho.tags,
+        key=lambda tag: (normalizar_nome_tag(tag.nome), tag.id),
+    )
     return DesenhoCardResponse(
         id=desenho.id,
         nome=desenho.nome,
         favorito=desenho.favorito,
         categoria=_categoria_detalhe(desenho),
+        tags=[
+            TagResumoResponse(id=tag.id, nome=tag.nome)
+            for tag in tags
+        ],
         preview_url=f"/api/v1/desenhos/{desenho.id}/preview" if desenho.imagem_preview_chave else None,
     )
 
@@ -118,7 +128,10 @@ async def pesquisar_desenhos(
     query = (
         select(Desenho)
         .outerjoin(Desenho.categoria)
-        .options(selectinload(Desenho.categoria))
+        .options(
+            selectinload(Desenho.categoria),
+            selectinload(Desenho.tags),
+        )
         .where(*filtros)
         .order_by(*ordenacao)
         .offset((pagina - 1) * por_pagina)

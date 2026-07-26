@@ -32,3 +32,8 @@ class TagResponse(BaseModel):
     id: int
     nome: str
     criado_em: datetime
+
+
+class TagResumoResponse(BaseModel):
+    id: int
+    nome: str

@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { FolderOpen, GalleryHorizontalEnd, RefreshCw, Search, Star, Upload, X } from 'lucide-vue-next'
+import {
+  FolderOpen,
+  GalleryHorizontalEnd,
+  RefreshCw,
+  Search,
+  Star,
+  Tag as TagIcon,
+  Upload,
+  X,
+} from 'lucide-vue-next'
 
 import type { Categoria, DesenhoCard, DesenhoDetalhe, Tag, VitrineCriada } from '@catalogo-bordados/shared'
 import { apiErrorMessage, createLatestRequestGuard } from '@catalogo-bordados/shared'
@@ -32,6 +41,7 @@ const error = ref('')
 const loadMoreError = ref('')
 const query = ref('')
 const selectedCategory = ref<number | null>(null)
+const selectedTag = ref<number | null>(null)
 const favoritesOnly = ref(false)
 const detail = ref<DesenhoDetalhe | null>(null)
 const detailLoading = ref(false)
@@ -61,7 +71,12 @@ const visibleTotal = computed(() => total.value)
 const selectedDesigns = computed(() => Array.from(selected.value.values()))
 
 const hasActiveFilters = computed(() =>
-  Boolean(query.value.trim() || favoritesOnly.value || selectedCategory.value !== null),
+  Boolean(
+    query.value.trim()
+    || favoritesOnly.value
+    || selectedCategory.value !== null
+    || selectedTag.value !== null,
+  ),
 )
 
 async function loadCatalog(): Promise<void> {
@@ -75,6 +90,7 @@ async function loadCatalog(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
+      tag_id: selectedTag.value ?? undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: 1,
       por_pagina: CATALOG_PAGE_SIZE,
@@ -104,6 +120,7 @@ async function loadMore(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
+      tag_id: selectedTag.value ?? undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: page.value + 1,
       por_pagina: CATALOG_PAGE_SIZE,
@@ -134,7 +151,7 @@ async function loadTags(): Promise<void> {
   try {
     tags.value = await catalogStore.getTags()
   } catch {
-    // A edição continua disponível com as tags já vinculadas ao desenho.
+    // O catálogo e a edição continuam disponíveis com os dados já carregados.
   }
 }
 
@@ -150,17 +167,16 @@ function clearSearch(): void {
 
 function selectAll(): void {
   selectedCategory.value = null
+  selectedTag.value = null
   favoritesOnly.value = false
 }
 
 function selectCategory(categoryId: number): void {
   selectedCategory.value = categoryId
-  favoritesOnly.value = false
 }
 
 function toggleFavoritesFilter(): void {
   favoritesOnly.value = !favoritesOnly.value
-  selectedCategory.value = null
 }
 
 function startSelection(): void {
@@ -320,7 +336,7 @@ async function handleEditSaved(): Promise<void> {
 }
 
 watch(query, scheduleSearch)
-watch([favoritesOnly, selectedCategory], loadCatalog)
+watch([favoritesOnly, selectedCategory, selectedTag], loadCatalog)
 
 onMounted(() => {
   loadCatalog()
@@ -393,7 +409,7 @@ onBeforeUnmount(() => {
       <button
         :class="[
           'rounded-full px-4 py-2 text-sm font-medium transition',
-          selectedCategory === null && !favoritesOnly
+          selectedCategory === null && selectedTag === null && !favoritesOnly
             ? 'bg-terracotta text-white'
             : 'border border-line bg-white text-muted',
         ]"
@@ -424,6 +440,32 @@ onBeforeUnmount(() => {
       >
         <Star :size="16" :class="favoritesOnly ? 'fill-white' : ''" />
         Favoritos
+      </button>
+    </div>
+
+    <div v-if="tags.length" class="mt-4 flex flex-wrap items-center gap-3">
+      <label class="inline-flex items-center gap-2 text-sm font-medium text-purple">
+        <TagIcon :size="17" class="text-sage" />
+        Filtrar por tag
+        <select
+          v-model="selectedTag"
+          class="rounded-xl border border-line bg-white px-3 py-2 text-sm font-normal text-ink"
+          aria-label="Filtrar catálogo por tag"
+        >
+          <option :value="null">Todas as tags</option>
+          <option v-for="tag in tags" :key="tag.id" :value="tag.id">
+            {{ tag.nome }}
+          </option>
+        </select>
+      </label>
+      <button
+        v-if="selectedTag !== null"
+        type="button"
+        class="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-muted transition hover:bg-white hover:text-purple"
+        @click="selectedTag = null"
+      >
+        <X :size="15" />
+        Limpar tag
       </button>
     </div>
 

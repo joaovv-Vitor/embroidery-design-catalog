@@ -12,6 +12,9 @@ if TYPE_CHECKING:
     from app.models.categoria import Categoria
     from app.models.item_vitrine import ItemVitrine
     from app.models.matriz import Matriz
+    from app.models.tag import Tag
+
+from app.models.associations import desenhos_tags
 
 
 class Desenho(Base):
@@ -53,3 +56,7 @@ class Desenho(Base):
     categoria: Mapped["Categoria | None"] = relationship(back_populates="desenhos")
     matrizes: Mapped[list["Matriz"]] = relationship(back_populates="desenho", cascade="all, delete-orphan")
     itens_vitrine: Mapped[list["ItemVitrine"]] = relationship(back_populates="desenho")
+    tags: Mapped[list["Tag"]] = relationship(
+        secondary=desenhos_tags,
+        back_populates="desenhos",
+    )

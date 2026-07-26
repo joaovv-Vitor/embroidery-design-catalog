@@ -148,6 +148,16 @@ onBeforeUnmount(() => {
         </span>
         <span v-else class="mt-5 block text-sm text-muted">Sem categoria</span>
 
+        <div v-if="design.tags.length" class="mt-4 flex flex-wrap gap-2" aria-label="Tags do desenho">
+          <span
+            v-for="tag in design.tags"
+            :key="tag.id"
+            class="rounded-full bg-purple/10 px-3 py-1 text-xs font-medium text-purple"
+          >
+            #{{ tag.nome }}
+          </span>
+        </div>
+
         <p v-if="design.descricao" class="mt-5 text-sm leading-6 text-muted">
           {{ design.descricao }}
         </p>

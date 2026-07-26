@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { FolderOpen, GalleryHorizontalEnd, RefreshCw, Search, Star, Upload, X } from 'lucide-vue-next'
 
-import type { Categoria, DesenhoCard, DesenhoDetalhe, VitrineCriada } from '@catalogo-bordados/shared'
+import type { Categoria, DesenhoCard, DesenhoDetalhe, Tag, VitrineCriada } from '@catalogo-bordados/shared'
 import { apiErrorMessage, createLatestRequestGuard } from '@catalogo-bordados/shared'
 import { catalogService } from '@catalogo-runtime/services/catalogService'
 import { catalogStore } from '@catalogo-runtime/services/catalogStore'
@@ -24,6 +24,7 @@ const CATALOG_PAGE_SIZE = 24
 const router = useRouter()
 const items = ref<DesenhoCard[]>([])
 const categories = ref<Categoria[]>([])
+const tags = ref<Tag[]>([])
 const total = ref(0)
 const loading = ref(true)
 const loadingMore = ref(false)
@@ -126,6 +127,14 @@ async function loadCategories(): Promise<void> {
     categories.value = await catalogStore.getCategories()
   } catch {
     // A pesquisa continua disponível mesmo quando as categorias não carregam.
+  }
+}
+
+async function loadTags(): Promise<void> {
+  try {
+    tags.value = await catalogStore.getTags()
+  } catch {
+    // A edição continua disponível com as tags já vinculadas ao desenho.
   }
 }
 
@@ -316,6 +325,7 @@ watch([favoritesOnly, selectedCategory], loadCatalog)
 onMounted(() => {
   loadCatalog()
   loadCategories()
+  loadTags()
 })
 
 onBeforeUnmount(() => {
@@ -502,6 +512,7 @@ onBeforeUnmount(() => {
     v-if="detail && editingDetail"
     :design="detail"
     :categories="categories"
+    :tags="tags"
     @close="editingDetail = false"
     @saved="handleEditSaved"
   />

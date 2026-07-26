@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.db.session import DbSession
-from app.models import Categoria, Desenho
+from app.models import Categoria, Desenho, Tag
 from app.models.tag import normalizar_nome_tag
 from app.schemas.desenho import (
     CATALOG_DEFAULT_PAGE_SIZE,
@@ -55,6 +55,10 @@ def _filtro_busca(termo: str):
     return or_(Desenho.nome.ilike(termo_like), Categoria.nome.ilike(termo_like))
 
 
+def _filtro_tag(tag_id: int):
+    return Desenho.tags.any(Tag.id == tag_id)
+
+
 def _ordenacao_catalogo(
     ordenar_por: CatalogOrderBy,
     ordem: CatalogOrderDirection,
@@ -80,6 +84,10 @@ async def pesquisar_desenhos(
     categoria_id: Annotated[
         int | None,
         Query(ge=1, description="Filtra desenhos pela categoria principal."),
+    ] = None,
+    tag_id: Annotated[
+        int | None,
+        Query(ge=1, description="Filtra desenhos vinculados à tag informada."),
     ] = None,
     somente_favoritos: Annotated[
         bool,
@@ -116,6 +124,8 @@ async def pesquisar_desenhos(
         filtros.append(_filtro_busca(termo))
     if categoria_id is not None:
         filtros.append(Desenho.categoria_id == categoria_id)
+    if tag_id is not None:
+        filtros.append(_filtro_tag(tag_id))
     if favorito is not None:
         filtros.append(Desenho.favorito.is_(favorito))
     elif somente_favoritos:

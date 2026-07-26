@@ -7,6 +7,7 @@ import type {
   DesenhoLixeira,
   DesenhoResumo,
   MatrizAtualizada,
+  Tag,
 } from '../types/api'
 
 export type CatalogOrderBy = 'nome'|'criado_em'|'atualizado_em'
@@ -15,6 +16,7 @@ export type CatalogOrderDirection = 'asc'|'desc'
 export interface CatalogParams {
   busca?:string
   categoria_id?:number
+  tag_id?:number
   somente_favoritos?:boolean
   ordenar_por?:CatalogOrderBy
   ordem?:CatalogOrderDirection
@@ -22,9 +24,10 @@ export interface CatalogParams {
   por_pagina?:number
   favorito?:boolean
 }
-export interface UpdateDesignData { nome?:string; categoria_id?:number|null }
+export interface UpdateDesignData { nome?:string; categoria_id?:number|null; tag_ids?:number[] }
 export interface UpdateMatrixData { identificacao_origem?:string|null; caminho_relativo_origem?:string|null }
 export interface CategoryData { nome:string; cor?:string|null; icone?:string|null }
+export interface TagData { nome:string }
 export interface MatrixDownload { blob:Blob; filename:string }
 
 function downloadEndpoint(downloadUrl: string): string {
@@ -56,6 +59,10 @@ export function createCatalogService(api: AxiosInstance) {
     async createCategory(data: CategoryData): Promise<Categoria> { return (await api.post<Categoria>('/categorias', data)).data },
     async updateCategory(id: number, data: Partial<CategoryData>): Promise<Categoria> { return (await api.patch<Categoria>(`/categorias/${id}`, data)).data },
     async deleteCategory(id: number): Promise<void> { await api.delete(`/categorias/${id}`) },
+    async tags(): Promise<Tag[]> { return (await api.get<Tag[]>('/tags')).data },
+    async createTag(data: TagData): Promise<Tag> { return (await api.post<Tag>('/tags', data)).data },
+    async updateTag(id: number, data: TagData): Promise<Tag> { return (await api.patch<Tag>(`/tags/${id}`, data)).data },
+    async deleteTag(id: number): Promise<void> { await api.delete(`/tags/${id}`) },
     async detail(id: number): Promise<DesenhoDetalhe> { return (await api.get<DesenhoDetalhe>(`/desenhos/${id}`)).data },
     async trash(): Promise<DesenhoLixeira[]> { return (await api.get<DesenhoLixeira[]>('/desenhos/lixeira')).data },
     async moveToTrash(id: number): Promise<DesenhoLixeira> { return (await api.delete<DesenhoLixeira>(`/desenhos/${id}`, { data: { confirmar:true } })).data },

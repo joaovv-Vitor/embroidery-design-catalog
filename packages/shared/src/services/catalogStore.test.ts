@@ -14,7 +14,7 @@ const catalogResponse = {
 describe('catalog store', () => {
   it('deduplicates and caches identical catalog requests', async () => {
     const list = vi.fn().mockResolvedValue(catalogResponse)
-    const store = createCatalogStore({ list, categories: vi.fn() })
+    const store = createCatalogStore({ list, categories: vi.fn(), tags: vi.fn() })
 
     const [first, second] = await Promise.all([
       store.getCatalog({ busca: 'flor' }),
@@ -30,19 +30,19 @@ describe('catalog store', () => {
 
   it('uses separate cache entries for distinct filters and invalidates them', async () => {
     const list = vi.fn().mockResolvedValue(catalogResponse)
-    const store = createCatalogStore({ list, categories: vi.fn() })
+    const store = createCatalogStore({ list, categories: vi.fn(), tags: vi.fn() })
 
-    await store.getCatalog({ categoria_id: 1 })
-    await store.getCatalog({ categoria_id: 2 })
+    await store.getCatalog({ tag_id: 1 })
+    await store.getCatalog({ tag_id: 2 })
     store.invalidateCatalog()
-    await store.getCatalog({ categoria_id: 1 })
+    await store.getCatalog({ tag_id: 1 })
 
     expect(list).toHaveBeenCalledTimes(3)
   })
 
   it('caches categories until they are invalidated', async () => {
     const categories = vi.fn().mockResolvedValue([{ id: 1, nome: 'Flores', cor: null, icone: null, criado_em: '' }])
-    const store = createCatalogStore({ list: vi.fn(), categories })
+    const store = createCatalogStore({ list: vi.fn(), categories, tags: vi.fn() })
 
     await store.getCategories()
     await store.getCategories()
@@ -50,6 +50,22 @@ describe('catalog store', () => {
     await store.getCategories()
 
     expect(categories).toHaveBeenCalledTimes(2)
+  })
+
+  it('caches tags and invalidates tag-dependent catalog data', async () => {
+    const list = vi.fn().mockResolvedValue(catalogResponse)
+    const tags = vi.fn().mockResolvedValue([{ id: 1, nome: 'Infantil', criado_em: '' }])
+    const store = createCatalogStore({ list, categories: vi.fn(), tags })
+
+    await store.getTags()
+    await store.getTags()
+    await store.getCatalog({ tag_id: 1 })
+    store.invalidateTags()
+    await store.getTags()
+    await store.getCatalog({ tag_id: 1 })
+
+    expect(tags).toHaveBeenCalledTimes(2)
+    expect(list).toHaveBeenCalledTimes(2)
   })
 
   it('identifies late catalog responses after a newer request starts', () => {

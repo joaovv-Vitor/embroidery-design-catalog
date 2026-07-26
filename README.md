@@ -2,7 +2,7 @@
 
 Sistema para organizar, localizar e preservar matrizes de bordado `.PES`. O
 catálogo transforma arquivos espalhados em pastas e dispositivos em um acervo
-visual, com previews, metadados, categorias e backup do arquivo original.
+visual, com previews, metadados, categorias, tags e backup do arquivo original.
 
 O projeto oferece duas experiências que consomem a mesma API:
 
@@ -12,7 +12,7 @@ O projeto oferece duas experiências que consomem a mesma API:
 
 ## Funcionalidades
 
-- catálogo visual com pesquisa, paginação progressiva, categorias e favoritos;
+- catálogo visual com pesquisa, paginação progressiva, categorias, tags e favoritos;
 - importação unitária ou em lote de matrizes `.PES`;
 - extração de dimensões, pontos e cores, com geração de preview PNG;
 - backup do arquivo original no MinIO e download com o nome preservado;

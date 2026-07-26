@@ -9,6 +9,8 @@ do PNG; ele guarda as chaves dos objetos.
 | Entidade | Responsabilidade |
 |---|---|
 | `categorias` | Classificação principal opcional do desenho. |
+| `tags` | Termos flexíveis e normalizados para organização e filtro. |
+| `desenhos_tags` | Associação muitos-para-muitos entre desenhos e tags. |
 | `desenhos` | Nome, descrição, favorito, preview e estado da lixeira. |
 | `arquivos_backup` | Nome original, hash, tamanho, MIME e chave do `.PES`. |
 | `origens_importacao` | Identificação informativa da origem do arquivo. |
@@ -23,6 +25,8 @@ do PNG; ele guarda as chaves dos objetos.
 ```mermaid
 erDiagram
     CATEGORIAS ||--o{ DESENHOS : classifica
+    DESENHOS ||--o{ DESENHOS_TAGS : possui
+    TAGS ||--o{ DESENHOS_TAGS : vincula
     DESENHOS ||--o{ MATRIZES : possui
     ARQUIVOS_BACKUP ||--o| MATRIZES : representa
     ORIGENS_IMPORTACAO o|--o{ MATRIZES : identifica
@@ -40,7 +44,11 @@ Regras relevantes do schema atual:
 - excluir um desenho remove suas matrizes, mas itens de vitrine preservam os
   snapshots e mantêm `desenho_id` opcional;
 - categorias vinculadas não podem ser excluídas pela API sem reclassificação;
-- índices apoiam pesquisa, favoritos, categoria, lixeira, paginação e tokens.
+- o nome normalizado de uma tag é único;
+- excluir um desenho remove seus vínculos em `desenhos_tags`;
+- tags vinculadas não podem ser excluídas até a remoção dos vínculos;
+- índices apoiam pesquisa, favoritos, categoria, tags, lixeira, paginação e
+  tokens.
 
 ## Objetos no MinIO
 

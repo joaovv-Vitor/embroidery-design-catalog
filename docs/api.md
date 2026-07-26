@@ -15,7 +15,8 @@ Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 |---|---|---|
 | Catálogo | `GET /catalogo/desenhos` | Pesquisa, filtros, ordenação e paginação. |
 | Categorias | `GET/POST /categorias`, `GET/PATCH/DELETE /categorias/{id}` | Gerenciamento das categorias. |
-| Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição e envio à lixeira. |
+| Tags | `GET/POST /tags`, `GET/PATCH/DELETE /tags/{id}` | Gerenciamento dos termos complementares de organização. |
+| Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria/tags e envio à lixeira. |
 | Favoritos | `PATCH /desenhos/{id}/favorito` | Favoritar ou desfavoritar. |
 | Lixeira | `GET /desenhos/lixeira`, `POST /desenhos/{id}/restaurar`, `DELETE /desenhos/{id}/permanente` | Recuperação e exclusão definitiva. |
 | Importações | `POST /importacoes/arquivo`, `POST /importacoes/lote`, `GET /importacoes/{id}` | Importação e relatório. |
@@ -31,7 +32,7 @@ erro atualizados.
 Exemplo:
 
 ```http
-GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=24&busca=flor&categoria_id=2&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
+GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=24&busca=flor&categoria_id=2&tag_id=5&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
 ```
 
 Parâmetros suportados:
@@ -40,6 +41,7 @@ Parâmetros suportados:
 - `por_pagina`: padrão 24, máximo 50;
 - `busca`: nome do desenho ou categoria, até 120 caracteres;
 - `categoria_id`: categoria principal;
+- `tag_id`: uma tag vinculada ao desenho;
 - `somente_favoritos`: filtro booleano;
 - `ordenar_por`: `nome`, `criado_em` ou `atualizado_em`;
 - `ordem`: `asc` ou `desc`.
@@ -48,9 +50,30 @@ A resposta contém `itens`, `total`, `pagina`, `por_pagina`, `total_paginas` e
 `tem_mais`. A ordenação usa o ID como desempate para manter a paginação
 determinística.
 
+Os itens do catálogo e os detalhes retornam as tags vinculadas com `id` e
+`nome`. Busca, categoria, tag e favoritos podem ser combinados, e o filtro
+continua sendo aplicado pelo backend durante a paginação.
+
 ```bash
 curl "http://localhost:8000/api/v1/catalogo/desenhos?pagina=1&por_pagina=24"
 ```
+
+## Tags e vínculos
+
+Os nomes das tags são obrigatórios e únicos após normalização de maiúsculas,
+minúsculas e espaços. Renomear uma tag preserva seus vínculos; a exclusão retorna
+conflito enquanto houver algum desenho associado.
+
+`PATCH /api/v1/desenhos/{id}` aceita `tag_ids`:
+
+```json
+{
+  "tag_ids": [2, 5, 9]
+}
+```
+
+O campo omitido preserva as tags existentes. Uma lista vazia remove todos os
+vínculos do desenho sem excluir as tags do sistema.
 
 ## Importação em lote
 

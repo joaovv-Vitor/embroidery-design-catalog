@@ -6,9 +6,9 @@ Este documento registra somente comportamentos presentes no código atual.
 
 ### Catálogo e pesquisa
 
-- cards com preview, nome, categoria e estado de favorito;
+- cards com preview, nome, categoria, tags e estado de favorito;
 - pesquisa por nome do desenho ou nome da categoria;
-- filtros por categoria e favoritos;
+- filtros combináveis por categoria, uma tag e favoritos;
 - ordenação por nome, criação ou atualização;
 - paginação de até 50 itens, com 24 itens por padrão e ação de carregar mais;
 - lazy loading, skeleton, fallback de imagem e cache HTTP de previews.
@@ -17,8 +17,11 @@ Este documento registra somente comportamentos presentes no código atual.
 
 - detalhes do desenho e suas variações de matriz;
 - dimensões, pontos, cores, origem e caminho relativo quando disponíveis;
-- edição de nome, categoria e dados de origem;
+- edição de nome, categoria, várias tags e dados de origem;
 - criação, edição e exclusão segura de categorias;
+- criação, edição e exclusão segura de tags;
+- proteção contra tags duplicadas após normalização de maiúsculas e espaços;
+- bloqueio da exclusão de tags enquanto existirem desenhos vinculados;
 - marcação e filtro de favoritos.
 
 ### Importação e previews
@@ -71,6 +74,8 @@ Este documento registra somente comportamentos presentes no código atual.
 - não há atualização automática, operação offline ou sincronização em segundo
   plano;
 - o Compose do repositório é de deploy e não cria PostgreSQL ou MinIO localmente.
+- a importação não atribui tags automaticamente aos desenhos;
+- o catálogo permite filtrar por uma tag por vez.
 
 ## Planejado ou em avaliação
 

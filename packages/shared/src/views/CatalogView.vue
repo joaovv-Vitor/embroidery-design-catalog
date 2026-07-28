@@ -7,12 +7,11 @@ import {
   RefreshCw,
   Search,
   Star,
-  Tag as TagIcon,
   Upload,
   X,
 } from 'lucide-vue-next'
 
-import type { Categoria, DesenhoCard, DesenhoDetalhe, Tag, VitrineCriada } from '@catalogo-bordados/shared'
+import type { Categoria, DesenhoCard, DesenhoDetalhe, VitrineCriada } from '@catalogo-bordados/shared'
 import { apiErrorMessage, createLatestRequestGuard } from '@catalogo-bordados/shared'
 import { catalogService } from '@catalogo-runtime/services/catalogService'
 import { catalogStore } from '@catalogo-runtime/services/catalogStore'
@@ -35,7 +34,6 @@ const router = useRouter()
 const catalogPageSize = catalogPageSizeForWidth(window.innerWidth)
 const items = ref<DesenhoCard[]>([])
 const categories = ref<Categoria[]>([])
-const tags = ref<Tag[]>([])
 const total = ref(0)
 const loading = ref(true)
 const loadingMore = ref(false)
@@ -43,7 +41,6 @@ const error = ref('')
 const loadMoreError = ref('')
 const query = ref('')
 const selectedCategory = ref<number | null>(null)
-const selectedTag = ref<number | null>(null)
 const favoritesOnly = ref(false)
 const detail = ref<DesenhoDetalhe | null>(null)
 const detailLoading = ref(false)
@@ -79,7 +76,6 @@ const hasActiveFilters = computed(() =>
     query.value.trim()
     || favoritesOnly.value
     || selectedCategory.value !== null
-    || selectedTag.value !== null,
   ),
 )
 
@@ -94,7 +90,6 @@ async function loadCatalog(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
-      tag_id: selectedTag.value ?? undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: 1,
       por_pagina: catalogPageSize,
@@ -124,7 +119,6 @@ async function loadMore(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
-      tag_id: selectedTag.value ?? undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: page.value + 1,
       por_pagina: catalogPageSize,
@@ -165,14 +159,6 @@ async function loadCategories(): Promise<void> {
   }
 }
 
-async function loadTags(): Promise<void> {
-  try {
-    tags.value = await catalogStore.getTags()
-  } catch {
-    // O catálogo e a edição continuam disponíveis com os dados já carregados.
-  }
-}
-
 function scheduleSearch(): void {
   catalogRequestGuard.cancel()
   window.clearTimeout(searchTimer)
@@ -185,7 +171,6 @@ function clearSearch(): void {
 
 function selectAll(): void {
   selectedCategory.value = null
-  selectedTag.value = null
   favoritesOnly.value = false
 }
 
@@ -333,8 +318,7 @@ function matchesCurrentFilters(design: DesenhoCard): boolean {
   return Boolean(
     matchesQuery
     && (!favoritesOnly.value || design.favorito)
-    && (selectedCategory.value === null || design.categoria?.id === selectedCategory.value)
-    && (selectedTag.value === null || design.tags.some((tag) => tag.id === selectedTag.value)),
+    && (selectedCategory.value === null || design.categoria?.id === selectedCategory.value),
   )
 }
 
@@ -373,7 +357,6 @@ async function handleEditSaved(): Promise<void> {
     nome: updatedDetail.nome,
     favorito: updatedDetail.favorito,
     categoria: updatedDetail.categoria,
-    tags: updatedDetail.tags,
     preview_url: updatedDetail.preview_url,
   }
 
@@ -387,7 +370,7 @@ async function handleEditSaved(): Promise<void> {
 }
 
 watch(query, scheduleSearch)
-watch([favoritesOnly, selectedCategory, selectedTag], loadCatalog)
+watch([favoritesOnly, selectedCategory], loadCatalog)
 watch(loadMoreSentinel, syncLoadMoreObserver)
 watch([hasMore, loading, loadingMore], async () => {
   await nextTick()
@@ -408,7 +391,6 @@ onMounted(() => {
 
   loadCatalog()
   loadCategories()
-  loadTags()
 })
 
 onBeforeUnmount(() => {
@@ -477,7 +459,7 @@ onBeforeUnmount(() => {
       <button
         :class="[
           'rounded-full px-4 py-2 text-sm font-medium transition',
-          selectedCategory === null && selectedTag === null && !favoritesOnly
+          selectedCategory === null && !favoritesOnly
             ? 'bg-terracotta text-white'
             : 'border border-line bg-white text-muted',
         ]"
@@ -508,32 +490,6 @@ onBeforeUnmount(() => {
       >
         <Star :size="16" :class="favoritesOnly ? 'fill-white' : ''" />
         Favoritos
-      </button>
-    </div>
-
-    <div v-if="tags.length" class="mt-4 flex flex-wrap items-center gap-3">
-      <label class="inline-flex items-center gap-2 text-sm font-medium text-purple">
-        <TagIcon :size="17" class="text-sage" />
-        Filtrar por tag
-        <select
-          v-model="selectedTag"
-          class="rounded-xl border border-line bg-white px-3 py-2 text-sm font-normal text-ink"
-          aria-label="Filtrar catálogo por tag"
-        >
-          <option :value="null">Todas as tags</option>
-          <option v-for="tag in tags" :key="tag.id" :value="tag.id">
-            {{ tag.nome }}
-          </option>
-        </select>
-      </label>
-      <button
-        v-if="selectedTag !== null"
-        type="button"
-        class="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-muted transition hover:bg-white hover:text-purple"
-        @click="selectedTag = null"
-      >
-        <X :size="15" />
-        Limpar tag
       </button>
     </div>
 
@@ -628,7 +584,6 @@ onBeforeUnmount(() => {
     v-if="detail && editingDetail"
     :design="detail"
     :categories="categories"
-    :tags="tags"
     @close="editingDetail = false"
     @saved="handleEditSaved"
   />

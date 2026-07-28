@@ -42,7 +42,6 @@ async def test_list_drawings_filters_by_favorite() -> None:
                 categoria_id=None,
                 favorito=True,
                 categoria=None,
-                tags=[],
                 imagem_preview_chave=None,
             ),
         ]
@@ -65,7 +64,6 @@ async def test_list_drawings_filters_by_category_and_new_favorite_parameter() ->
                 categoria_id=2,
                 favorito=True,
                 categoria=None,
-                tags=[],
                 imagem_preview_chave=None,
             ),
         ]

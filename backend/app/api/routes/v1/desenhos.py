@@ -10,8 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.db.session import DbSession
-from app.models import Categoria, Desenho, Matriz, Tag
-from app.models.tag import normalizar_nome_tag
+from app.models import Categoria, Desenho, Matriz
 from app.schemas.desenho import (
     AtualizarDesenhoRequest,
     AtualizarFavoritoRequest,
@@ -21,7 +20,6 @@ from app.schemas.desenho import (
     MatrizVariacaoResponse,
 )
 from app.schemas.lixeira import ConfirmarRemocaoRequest, DesenhoLixeiraResponse
-from app.schemas.tag import TagResumoResponse
 from app.services.remocao_desenho import RemocaoDesenhoService
 from app.services.storage import ObjectStorage
 
@@ -40,7 +38,6 @@ def _resumo_desenho(desenho: Desenho) -> DesenhoResumoResponse:
         nome=desenho.nome,
         categoria_id=desenho.categoria_id,
         favorito=desenho.favorito,
-        tags=_tags_resumo(desenho),
     )
 
 
@@ -64,20 +61,6 @@ def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
         cor=desenho.categoria.cor,
         icone=desenho.categoria.icone,
     )
-
-
-def _tags_resumo(desenho: Desenho) -> list[TagResumoResponse]:
-    tags = sorted(
-        desenho.tags,
-        key=lambda tag: (normalizar_nome_tag(tag.nome), tag.id),
-    )
-    return [
-        TagResumoResponse(
-            id=tag.id,
-            nome=tag.nome,
-        )
-        for tag in tags
-    ]
 
 
 def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
@@ -135,42 +118,12 @@ def _etag_matches(if_none_match: str | None, etag: str) -> bool:
 async def _obter_desenho_ativo(
     desenho_id: int,
     session: DbSession,
-    *,
-    carregar_tags: bool = False,
 ) -> Desenho:
     query = select(Desenho).where(Desenho.id == desenho_id, Desenho.excluido_em.is_(None))
-    if carregar_tags:
-        query = query.options(selectinload(Desenho.tags))
     desenho = await session.scalar(query)
     if desenho is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Desenho não encontrado.")
     return desenho
-
-
-async def _obter_tags(tag_ids: list[int], session: DbSession) -> list[Tag]:
-    if not tag_ids:
-        return []
-
-    tags = list(
-        (
-            await session.scalars(
-                select(Tag).where(Tag.id.in_(tag_ids))
-            )
-        ).all()
-    )
-    tags_por_id = {tag.id: tag for tag in tags}
-    ids_ausentes = [
-        tag_id
-        for tag_id in tag_ids
-        if tag_id not in tags_por_id
-    ]
-    if ids_ausentes:
-        ids = ", ".join(str(tag_id) for tag_id in ids_ausentes)
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Tags não encontradas: {ids}.",
-        )
-    return [tags_por_id[tag_id] for tag_id in tag_ids]
 
 
 @router.get("/lixeira")
@@ -236,7 +189,6 @@ async def obter_desenho(
         select(Desenho)
         .options(
             selectinload(Desenho.categoria),
-            selectinload(Desenho.tags),
             selectinload(Desenho.matrizes).selectinload(Matriz.origem_importacao),
         )
         .where(Desenho.id == desenho_id, Desenho.excluido_em.is_(None))
@@ -253,16 +205,9 @@ async def atualizar_desenho(
     dados: AtualizarDesenhoRequest,
     session: DbSession,
 ) -> DesenhoResumoResponse:
-    desenho = await _obter_desenho_ativo(
-        desenho_id,
-        session,
-        carregar_tags=True,
-    )
+    desenho = await _obter_desenho_ativo(desenho_id, session)
 
     valores = dados.model_dump(exclude_unset=True)
-    novas_tags: list[Tag] | None = None
-    if "tag_ids" in valores:
-        novas_tags = await _obter_tags(valores.pop("tag_ids"), session)
     if "nome" in valores:
         desenho.nome = valores["nome"]
     if "categoria_id" in valores:
@@ -270,9 +215,6 @@ async def atualizar_desenho(
         if categoria_id is not None and await session.get(Categoria, categoria_id) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Categoria não encontrada.")
         desenho.categoria_id = valores["categoria_id"]
-    if novas_tags is not None:
-        desenho.tags = novas_tags
-
     await session.commit()
     return _resumo_desenho(desenho)
 
@@ -283,11 +225,7 @@ async def atualizar_favorito(
     dados: AtualizarFavoritoRequest,
     session: DbSession,
 ) -> DesenhoResumoResponse:
-    desenho = await _obter_desenho_ativo(
-        desenho_id,
-        session,
-        carregar_tags=True,
-    )
+    desenho = await _obter_desenho_ativo(desenho_id, session)
 
     desenho.favorito = dados.favorito
     await session.commit()
@@ -313,9 +251,7 @@ async def restaurar_desenho(
     session: DbSession,
 ) -> DesenhoResumoResponse:
     desenho = await session.scalar(
-        select(Desenho)
-        .options(selectinload(Desenho.tags))
-        .where(
+        select(Desenho).where(
             Desenho.id == desenho_id,
             Desenho.excluido_em.is_not(None),
         )

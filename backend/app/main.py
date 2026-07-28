@@ -5,12 +5,13 @@ from pathlib import Path
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.router import api_router
 from app.core.config import get_settings
 from app.core.openapi import configure_binary_file_fields
+from app.core.readiness import database_schema_is_current
 from app.core.request_diagnostics import RequestDiagnosticsMiddleware
 from app.db.session import engine
 
@@ -49,6 +50,28 @@ configure_binary_file_fields(app)
 async def health_check() -> dict[str, str]:
     return {
         "status": "ok",
+        "environment": settings.app_env,
+        "version": settings.app_version,
+    }
+
+
+@app.get(
+    "/ready",
+    tags=["health"],
+    responses={
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "description": "Banco indisponível ou migrations pendentes",
+        }
+    },
+)
+async def readiness_check() -> dict[str, str]:
+    if not await database_schema_is_current(engine):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Banco indisponível ou com migrations pendentes.",
+        )
+    return {
+        "status": "ready",
         "environment": settings.app_env,
         "version": settings.app_version,
     }

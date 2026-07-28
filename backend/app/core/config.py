@@ -1,7 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -34,6 +35,12 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
     )
+
+    @model_validator(mode="after")
+    def require_admin_password_outside_local_environments(self) -> Self:
+        if self.app_env.lower() not in {"development", "test"} and not self.admin_password_hash.strip():
+            raise ValueError("ADMIN_PASSWORD_HASH must be configured outside development and test environments")
+        return self
 
 
 @lru_cache

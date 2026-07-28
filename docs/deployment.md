@@ -50,9 +50,17 @@ S3_REGION=us-east-1
 API_PUBLIC_URL=https://api.seudominio.com
 FRONTEND_PUBLIC_URL=https://app.seudominio.com
 TRASH_RETENTION_DAYS=30
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH=<hash-argon2-gerado-pelo-script>
+ADMIN_SESSION_TTL_HOURS=8
+ADMIN_PERSISTENT_SESSION_TTL_DAYS=30
 CORS_ALLOWED_ORIGINS=["https://app.seudominio.com"]
 VITE_API_URL=https://api.seudominio.com/api/v1
 ```
+
+Gere `ADMIN_PASSWORD_HASH` localmente com
+`python backend/scripts/generate_admin_password_hash.py` e copie somente o hash
+para o Dokploy. Não coloque a senha nem o hash em variáveis `VITE_*`.
 
 `CORS_ALLOWED_ORIGINS` recebe origens do site e, quando aplicável, do WebView
 desktop. `VITE_API_URL` é argumento de build: sua alteração exige reconstruir a
@@ -68,15 +76,20 @@ logs.
 1. Execute as verificações descritas em [Testes](testing.md).
 2. Faça backup do PostgreSQL e confirme a política de backup do bucket.
 3. Faça merge na branch do ambiente correspondente.
-4. Inicie o deploy e acompanhe os logs dos dois serviços.
-5. No terminal do container backend, execute:
+4. Inicie o deploy do backend e acompanhe seus logs. Enquanto houver migration
+   pendente, o container continua executando, mas `/ready` e o healthcheck
+   retornam falha.
+5. Usando o terminal do novo container/imagem do backend, execute:
 
    ```bash
    cd /app
    alembic upgrade head
+   alembic current
    ```
 
-6. Execute a validação pós-deploy.
+6. Confirme que `alembic current` termina em `(head)` e que `/ready` responde
+   `200`.
+7. Conclua o deploy do frontend e execute a validação pós-deploy.
 
 O container usa `/app` como diretório de trabalho. Executar o Alembic a partir de
 `/` não encontra o `alembic.ini`.
@@ -84,6 +97,10 @@ O container usa `/app` como diretório de trabalho. Executar o Alembic a partir 
 ## Validação pós-deploy
 
 - `GET /health` responde `200` com `{"status":"ok"}`;
+- `GET /ready` responde `200` com `{"status":"ready"}`;
+- login web funciona e uma rota administrativa sem sessão retorna `401`;
+- após fechar e abrir o app desktop, a sessão persistente é renovada sem pedir a
+  senha novamente;
 - Swagger/OpenAPI abre no domínio da API, quando não bloqueado externamente;
 - catálogo retorna no máximo 12 itens na primeira página padrão;
 - previews, filtros e ação **Carregar mais desenhos** funcionam;

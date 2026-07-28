@@ -48,6 +48,18 @@ Windows com um dispositivo apropriado conectado.
 
 ## Checklist manual
 
+### Autenticação
+
+- [ ] Sem sessão, rotas administrativas respondem `401`.
+- [ ] Login inválido não cria sessão e apresenta mensagem genérica.
+- [ ] Login válido libera catálogo, importação, categorias e lixeira.
+- [ ] Logout revoga a sessão e volta para a tela de login.
+- [ ] A vitrine pública continua abrindo sem login enquanto válida.
+- [ ] Fechar e reabrir o desktop restaura e renova a sessão persistente.
+- [ ] Após logout no desktop, reabrir o aplicativo exige novo login.
+- [ ] Previews administrativos aparecem no desktop autenticado.
+- [ ] O banco guarda somente o hash do token, nunca o token ou a senha.
+
 ### Catálogo e organização
 
 - [ ] A primeira consulta carrega no máximo 12 desenhos em telas maiores e 8 em telas menores.
@@ -111,6 +123,8 @@ Windows com um dispositivo apropriado conectado.
 ## Homologação antes de produção
 
 - [ ] Migrations aplicadas em uma cópia/ambiente de homologação.
+- [ ] `alembic current` termina em `(head)` e `GET /ready` responde `200`.
+- [ ] `ADMIN_PASSWORD_HASH` está configurado fora de variáveis `VITE_*`.
 - [ ] Backend e frontend usam URLs do mesmo ambiente.
 - [ ] CORS autoriza somente as origens necessárias.
 - [ ] Fluxo completo de importação e download validado.

@@ -81,6 +81,17 @@ A capability da janela principal concede apenas `core:default`. Operações de
 arquivo são comandos Rust próprios, com validação de caminho e estado interno; o
 site web não recebe essas permissões.
 
+Após o primeiro login, o desktop salva somente o token opaco da sessão no cofre
+nativo: Credential Manager no Windows ou Secret Service no Linux. Ao abrir o
+aplicativo, esse token é renovado na API e substituído no cofre. Logout, expiração
+ou resposta `401` removem o valor armazenado. A senha administrativa nunca é
+persistida.
+
+Como uma tag `<img>` não envia Bearer, previews administrativos são baixados pelo
+cliente HTTP autenticado e convertidos temporariamente em URLs `blob:`. Antes do
+download, o aplicativo confirma que a URL pertence à origem configurada em
+`VITE_API_URL`.
+
 O aplicativo precisa acessar a API configurada. Em desenvolvimento, autorize a
 origem local do Vite no CORS. Para o aplicativo instalado, inclua a origem do
 WebView Tauri usada pelo ambiente. CORS limita chamadas do navegador, mas não

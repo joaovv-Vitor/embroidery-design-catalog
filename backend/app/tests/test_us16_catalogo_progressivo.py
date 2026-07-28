@@ -4,6 +4,7 @@ import pytest
 from fastapi.responses import StreamingResponse
 
 from app.api.routes.v1.desenhos import _preview_cache_headers, visualizar_preview
+from app.schemas.desenho import CATALOG_DEFAULT_PAGE_SIZE
 from app.services.storage import ObjectStorage
 
 
@@ -17,6 +18,10 @@ class FakeSession:
 
 async def _preview_content():
     yield b"preview"
+
+
+def test_catalog_default_page_has_twelve_cards() -> None:
+    assert CATALOG_DEFAULT_PAGE_SIZE == 12
 
 
 @pytest.mark.asyncio

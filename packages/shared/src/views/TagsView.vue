@@ -67,17 +67,22 @@ async function saveTag(): Promise<void> {
 
   try {
     if (editingId.value === null) {
-      await catalogService.createTag({ nome: normalizedName })
+      const createdTag = await catalogService.createTag({ nome: normalizedName })
+      catalogStore.upsertTag(createdTag)
+      tags.value = [...tags.value, createdTag]
+        .sort((left, right) => left.nome.localeCompare(right.nome, 'pt-BR'))
       success.value = 'Tag criada com sucesso.'
     } else {
-      await catalogService.updateTag(editingId.value, { nome: normalizedName })
+      const updatedTag = await catalogService.updateTag(editingId.value, { nome: normalizedName })
+      catalogStore.upsertTag(updatedTag)
+      tags.value = tags.value
+        .map((tag) => tag.id === updatedTag.id ? updatedTag : tag)
+        .sort((left, right) => left.nome.localeCompare(right.nome, 'pt-BR'))
       success.value = 'Tag atualizada com sucesso.'
     }
 
-    catalogStore.invalidateTags()
     formOpen.value = false
     editingId.value = null
-    await loadTags()
   } catch (requestError) {
     error.value = apiErrorMessage(requestError, 'Não foi possível salvar a tag.')
   } finally {
@@ -97,7 +102,7 @@ async function deleteTag(tag: Tag): Promise<void> {
 
   try {
     await catalogService.deleteTag(tag.id)
-    catalogStore.invalidateTags()
+    catalogStore.removeTag(tag.id)
     tags.value = tags.value.filter((item) => item.id !== tag.id)
     success.value = 'Tag excluída com sucesso.'
   } catch (requestError) {

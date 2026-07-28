@@ -32,13 +32,13 @@ erro atualizados.
 Exemplo:
 
 ```http
-GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=24&busca=flor&categoria_id=2&tag_id=5&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
+GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=12&busca=flor&categoria_id=2&tag_id=5&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
 ```
 
 Parâmetros suportados:
 
 - `pagina`: começa em 1;
-- `por_pagina`: padrão 24, máximo 50;
+- `por_pagina`: padrão 12, máximo 50;
 - `busca`: nome do desenho ou categoria, até 120 caracteres;
 - `categoria_id`: categoria principal;
 - `tag_id`: uma tag vinculada ao desenho;
@@ -55,7 +55,7 @@ Os itens do catálogo e os detalhes retornam as tags vinculadas com `id` e
 continua sendo aplicado pelo backend durante a paginação.
 
 ```bash
-curl "http://localhost:8000/api/v1/catalogo/desenhos?pagina=1&por_pagina=24"
+curl "http://localhost:8000/api/v1/catalogo/desenhos?pagina=1&por_pagina=12"
 ```
 
 ## Tags e vínculos

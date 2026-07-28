@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   FolderOpen,
@@ -26,11 +26,13 @@ import RemovalConfirmModal from '../components/catalog/RemovalConfirmModal.vue'
 import ShowcaseCreateModal from '../components/showcase/ShowcaseCreateModal.vue'
 import ShowcaseCreatedModal from '../components/showcase/ShowcaseCreatedModal.vue'
 import LoadingSpinner from '../components/ui/LoadingSpinner.vue'
+import { catalogPageSizeForWidth } from '../utils/catalogPresentation'
 
 const SEARCH_DEBOUNCE_MS = 300
-const CATALOG_PAGE_SIZE = 24
+const LOAD_MORE_ROOT_MARGIN = '500px 0px'
 
 const router = useRouter()
+const catalogPageSize = catalogPageSizeForWidth(window.innerWidth)
 const items = ref<DesenhoCard[]>([])
 const categories = ref<Categoria[]>([])
 const tags = ref<Tag[]>([])
@@ -60,9 +62,11 @@ const createdShowcase = ref<VitrineCriada | null>(null)
 const shareFeedback = ref('')
 const page = ref(1)
 const hasMore = ref(false)
+const loadMoreSentinel = ref<HTMLElement | null>(null)
 
 let searchTimer: number | undefined
 let feedbackTimer: number | undefined
+let loadMoreObserver: IntersectionObserver | null = null
 const catalogRequestGuard = createLatestRequestGuard()
 
 const visibleItems = computed(() => items.value)
@@ -93,7 +97,7 @@ async function loadCatalog(): Promise<void> {
       tag_id: selectedTag.value ?? undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: 1,
-      por_pagina: CATALOG_PAGE_SIZE,
+      por_pagina: catalogPageSize,
     })
 
     if (!catalogRequestGuard.isCurrent(requestId)) return
@@ -123,7 +127,7 @@ async function loadMore(): Promise<void> {
       tag_id: selectedTag.value ?? undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: page.value + 1,
-      por_pagina: CATALOG_PAGE_SIZE,
+      por_pagina: catalogPageSize,
     })
 
     if (!catalogRequestGuard.isCurrent(requestId)) return
@@ -137,6 +141,20 @@ async function loadMore(): Promise<void> {
   } finally {
     if (catalogRequestGuard.isCurrent(requestId)) loadingMore.value = false
   }
+}
+
+function syncLoadMoreObserver(): void {
+  loadMoreObserver?.disconnect()
+  if (
+    !loadMoreObserver
+    || !loadMoreSentinel.value
+    || loading.value
+    || loadingMore.value
+    || !hasMore.value
+    || Boolean(loadMoreError.value)
+  ) return
+
+  loadMoreObserver.observe(loadMoreSentinel.value)
 }
 
 async function loadCategories(): Promise<void> {
@@ -306,6 +324,20 @@ function closeDetail(): void {
   detail.value = null
 }
 
+function matchesCurrentFilters(design: DesenhoCard): boolean {
+  const normalizedQuery = query.value.trim().toLocaleLowerCase('pt-BR')
+  const matchesQuery = !normalizedQuery
+    || design.nome.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
+    || design.categoria?.nome.toLocaleLowerCase('pt-BR').includes(normalizedQuery)
+
+  return Boolean(
+    matchesQuery
+    && (!favoritesOnly.value || design.favorito)
+    && (selectedCategory.value === null || design.categoria?.id === selectedCategory.value)
+    && (selectedTag.value === null || design.tags.some((tag) => tag.id === selectedTag.value)),
+  )
+}
+
 async function moveDetailToTrash(): Promise<void> {
   if (!detail.value) return
   removalLoading.value = true
@@ -332,13 +364,48 @@ async function handleEditSaved(): Promise<void> {
   const designId = detail.value.id
   editingDetail.value = false
   catalogStore.invalidateCatalog()
-  await Promise.all([openDetail(designId), loadCatalog()])
+  await openDetail(designId)
+  if (!detail.value) return
+
+  const updatedDetail = detail.value
+  const updatedCard: DesenhoCard = {
+    id: updatedDetail.id,
+    nome: updatedDetail.nome,
+    favorito: updatedDetail.favorito,
+    categoria: updatedDetail.categoria,
+    tags: updatedDetail.tags,
+    preview_url: updatedDetail.preview_url,
+  }
+
+  if (matchesCurrentFilters(updatedCard)) {
+    items.value = items.value.map((item) => item.id === designId ? updatedCard : item)
+  } else {
+    items.value = items.value.filter((item) => item.id !== designId)
+    total.value = Math.max(0, total.value - 1)
+    hasMore.value = items.value.length < total.value
+  }
 }
 
 watch(query, scheduleSearch)
 watch([favoritesOnly, selectedCategory, selectedTag], loadCatalog)
+watch(loadMoreSentinel, syncLoadMoreObserver)
+watch([hasMore, loading, loadingMore], async () => {
+  await nextTick()
+  syncLoadMoreObserver()
+})
 
 onMounted(() => {
+  if ('IntersectionObserver' in window) {
+    loadMoreObserver = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        loadMoreObserver?.disconnect()
+        void loadMore()
+      },
+      { rootMargin: LOAD_MORE_ROOT_MARGIN },
+    )
+  }
+
   loadCatalog()
   loadCategories()
   loadTags()
@@ -348,6 +415,7 @@ onBeforeUnmount(() => {
   catalogRequestGuard.cancel()
   window.clearTimeout(searchTimer)
   window.clearTimeout(feedbackTimer)
+  loadMoreObserver?.disconnect()
 })
 </script>
 
@@ -471,7 +539,7 @@ onBeforeUnmount(() => {
 
     <div v-if="loading" class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <div
-        v-for="placeholder in 8"
+        v-for="placeholder in catalogPageSize"
         :key="placeholder"
         class="overflow-hidden rounded-[18px] border border-line bg-white"
       >
@@ -519,6 +587,12 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="!loading && visibleItems.length" class="mt-8 flex flex-col items-center gap-3">
+      <div
+        v-if="hasMore"
+        ref="loadMoreSentinel"
+        class="h-px w-full"
+        aria-hidden="true"
+      ></div>
       <p v-if="loadMoreError" class="text-sm text-red-700" role="alert">{{ loadMoreError }}</p>
       <button
         v-if="hasMore"

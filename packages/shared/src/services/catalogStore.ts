@@ -1,5 +1,12 @@
 import type { CatalogParams } from './catalogService'
-import type { CatalogoResponse, Categoria, Tag } from '../types/api'
+import type {
+  CatalogoResponse,
+  Categoria,
+  CategoriaDetalhe,
+  DesenhoCard,
+  Tag,
+  TagResumo,
+} from '../types/api'
 
 export interface CatalogDataSource {
   list: (params: CatalogParams) => Promise<CatalogoResponse>
@@ -17,8 +24,24 @@ function catalogCacheKey(params: CatalogParams): string {
     ordenar_por: params.ordenar_por || 'criado_em',
     ordem: params.ordem || 'desc',
     pagina: params.pagina || 1,
-    por_pagina: params.por_pagina || 24,
+    por_pagina: params.por_pagina || 12,
   })
+}
+
+function replaceCategoryInCard(card: DesenhoCard, category: CategoriaDetalhe): void {
+  if (card.categoria?.id === category.id) card.categoria = { ...category }
+}
+
+function removeCategoryFromCard(card: DesenhoCard, categoryId: number): void {
+  if (card.categoria?.id === categoryId) card.categoria = null
+}
+
+function replaceTagInCard(card: DesenhoCard, tag: TagResumo): void {
+  card.tags = card.tags.map((current) => current.id === tag.id ? { ...tag } : current)
+}
+
+function removeTagFromCard(card: DesenhoCard, tagId: number): void {
+  card.tags = card.tags.filter((tag) => tag.id !== tagId)
 }
 
 export function createLatestRequestGuard() {
@@ -100,6 +123,38 @@ export function createCatalogStore(source: CatalogDataSource) {
     getCatalog,
     getCategories,
     getTags,
+    upsertCategory(category: Categoria): void {
+      if (categoriesCache) {
+        categoriesCache = [...categoriesCache.filter((current) => current.id !== category.id), category]
+          .sort((left, right) => left.nome.localeCompare(right.nome, 'pt-BR'))
+      }
+      catalogCache.forEach((response) => {
+        response.itens.forEach((card) => replaceCategoryInCard(card, category))
+      })
+    },
+    removeCategory(categoryId: number): void {
+      if (categoriesCache) {
+        categoriesCache = categoriesCache.filter((category) => category.id !== categoryId)
+      }
+      catalogCache.forEach((response) => {
+        response.itens.forEach((card) => removeCategoryFromCard(card, categoryId))
+      })
+    },
+    upsertTag(tag: Tag): void {
+      if (tagsCache) {
+        tagsCache = [...tagsCache.filter((current) => current.id !== tag.id), tag]
+          .sort((left, right) => left.nome.localeCompare(right.nome, 'pt-BR'))
+      }
+      catalogCache.forEach((response) => {
+        response.itens.forEach((card) => replaceTagInCard(card, tag))
+      })
+    },
+    removeTag(tagId: number): void {
+      if (tagsCache) tagsCache = tagsCache.filter((tag) => tag.id !== tagId)
+      catalogCache.forEach((response) => {
+        response.itens.forEach((card) => removeTagFromCard(card, tagId))
+      })
+    },
     invalidateCatalog(): void {
       catalogCache.clear()
     },

@@ -85,7 +85,7 @@ O container usa `/app` como diretório de trabalho. Executar o Alembic a partir 
 
 - `GET /health` responde `200` com `{"status":"ok"}`;
 - Swagger/OpenAPI abre no domínio da API, quando não bloqueado externamente;
-- catálogo retorna no máximo 24 itens na primeira página padrão;
+- catálogo retorna no máximo 12 itens na primeira página padrão;
 - previews, filtros e ação **Carregar mais desenhos** funcionam;
 - importação de um arquivo de teste grava banco e storage;
 - download preserva o nome original;

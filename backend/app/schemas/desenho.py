@@ -66,10 +66,9 @@ class MatrizVariacaoResponse(BaseModel):
     download_url: str
 
 
-class DesenhoDetalheResponse(DesenhoResumoResponse):
+class DesenhoDetalheResponse(DesenhoCardResponse):
+    categoria_id: int | None
     descricao: str | None
-    categoria: CategoriaDetalheResponse | None
-    preview_url: str | None
     matrizes: list[MatrizVariacaoResponse]
 
 

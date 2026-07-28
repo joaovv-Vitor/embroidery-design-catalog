@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     api_public_url: str = "http://localhost:8000"
     frontend_public_url: str = "http://localhost:5173"
     max_upload_size_bytes: int = 50 * 1024 * 1024
+    max_zip_download_size_bytes: int = Field(
+        default=1024 * 1024 * 1024,
+        ge=1,
+    )
     trash_retention_days: int = Field(default=30, ge=1)
     admin_username: str = Field(default="admin", min_length=1, max_length=120)
     admin_password_hash: str = ""

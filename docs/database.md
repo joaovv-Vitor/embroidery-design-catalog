@@ -23,6 +23,7 @@ do PNG; ele guarda as chaves dos objetos.
 ```mermaid
 erDiagram
     CATEGORIAS ||--o{ DESENHOS : classifica
+    DESENHOS o|--o{ DESENHOS : agrupa
     DESENHOS ||--o{ MATRIZES : possui
     ARQUIVOS_BACKUP ||--o| MATRIZES : representa
     ORIGENS_IMPORTACAO o|--o{ MATRIZES : identifica
@@ -36,6 +37,12 @@ Regras relevantes do schema atual:
 
 - categoria e origem são opcionais para o desenho/matriz;
 - uma matriz referencia exatamente um arquivo de backup;
+- um agrupamento é um registro de `desenhos` com `eh_agrupamento=true`; os
+  desenhos originais apontam para ele por `agrupamento_pai_id`;
+- matrizes, categorias e arquivos continuam pertencendo aos desenhos originais;
+  o catálogo apenas oculta esses cards enquanto estiverem agrupados;
+- desfazer o agrupamento remove somente o registro agrupador e libera os
+  desenhos originais;
 - `hash_sha256` de `arquivos_backup` é único;
 - excluir um desenho remove suas matrizes, mas itens de vitrine preservam os
   snapshots e mantêm `desenho_id` opcional;

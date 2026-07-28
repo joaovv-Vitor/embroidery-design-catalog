@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
+  Combine,
   FolderOpen,
   FolderInput,
   GalleryHorizontalEnd,
@@ -24,7 +25,9 @@ import BulkCategoryModal from '../components/catalog/BulkCategoryModal.vue'
 import DesignCard from '../components/catalog/DesignCard.vue'
 import DesignEditModal from '../components/catalog/DesignEditModal.vue'
 import DesignModal from '../components/catalog/DesignModal.vue'
+import GroupDesignsModal from '../components/catalog/GroupDesignsModal.vue'
 import RemovalConfirmModal from '../components/catalog/RemovalConfirmModal.vue'
+import UngroupConfirmModal from '../components/catalog/UngroupConfirmModal.vue'
 import ShowcaseCreateModal from '../components/showcase/ShowcaseCreateModal.vue'
 import ShowcaseCreatedModal from '../components/showcase/ShowcaseCreatedModal.vue'
 import LoadingSpinner from '../components/ui/LoadingSpinner.vue'
@@ -50,8 +53,11 @@ const detail = ref<DesenhoDetalhe | null>(null)
 const detailLoading = ref(false)
 const editingDetail = ref(false)
 const confirmingRemoval = ref(false)
+const confirmingUngroup = ref(false)
 const removalLoading = ref(false)
 const removalError = ref('')
+const ungroupLoading = ref(false)
+const ungroupError = ref('')
 const favoritePendingIds = ref<Set<number>>(new Set())
 const favoriteFeedback = ref('')
 const selectionMode = ref(false)
@@ -67,6 +73,11 @@ const bulkCategoryFailures = ref<Array<{
   motivo: string
 }>>([])
 const bulkCategoryRequestedCount = ref(0)
+const groupModalOpen = ref(false)
+const groupCandidates = ref<DesenhoDetalhe[]>([])
+const groupPreparing = ref(false)
+const groupLoading = ref(false)
+const groupError = ref('')
 const creatingShowcase = ref(false)
 const createModalOpen = ref(false)
 const createError = ref('')
@@ -75,10 +86,14 @@ const shareFeedback = ref('')
 const page = ref(1)
 const hasMore = ref(false)
 const loadMoreSentinel = ref<HTMLElement | null>(null)
+const selectionEntryButton = ref<HTMLElement | null>(null)
+const showFloatingSelectionButton = ref(false)
 
 let searchTimer: number | undefined
 let feedbackTimer: number | undefined
 let loadMoreObserver: IntersectionObserver | null = null
+let selectionEntryObserver: IntersectionObserver | null = null
+let groupPreparationId = 0
 const catalogRequestGuard = createLatestRequestGuard()
 
 const visibleItems = computed(() => items.value)
@@ -96,6 +111,10 @@ const showAllCategorizedMessage = computed(() =>
 )
 
 const selectedDesigns = computed(() => Array.from(selected.value.values()))
+const canGroupSelection = computed(() =>
+  selectedDesigns.value.length >= 2
+  && selectedDesigns.value.every((design) => !design.agrupado),
+)
 const bulkSelectedCategory = computed(() =>
   categories.value.find((category) => category.id === Number(bulkCategoryId.value)) ?? null,
 )
@@ -183,6 +202,13 @@ function syncLoadMoreObserver(): void {
   loadMoreObserver.observe(loadMoreSentinel.value)
 }
 
+function syncSelectionEntryObserver(): void {
+  selectionEntryObserver?.disconnect()
+  if (selectionEntryButton.value) {
+    selectionEntryObserver?.observe(selectionEntryButton.value)
+  }
+}
+
 async function loadCategories(): Promise<void> {
   try {
     categories.value = await catalogStore.getCategories()
@@ -239,6 +265,7 @@ function cancelSelection(): void {
   bulkCategoryFailures.value = []
   createModalOpen.value = false
   createError.value = ''
+  closeGroupModal()
 }
 
 function toggleSelection(design: DesenhoCard): void {
@@ -275,6 +302,110 @@ function closeBulkCategoryModal(): void {
   bulkCategoryError.value = ''
   bulkCategoryUpdatedCount.value = null
   bulkCategoryFailures.value = []
+}
+
+async function openGroupConfirmation(): Promise<void> {
+  if (!canGroupSelection.value) return
+
+  const preparationId = ++groupPreparationId
+  groupModalOpen.value = true
+  groupCandidates.value = []
+  groupPreparing.value = true
+  groupError.value = ''
+
+  try {
+    const candidates = await catalogService.prepareGrouping(
+      selectedDesigns.value.map((design) => design.id),
+    )
+    if (preparationId !== groupPreparationId || !groupModalOpen.value) return
+    groupCandidates.value = candidates
+  } catch (requestError) {
+    if (preparationId !== groupPreparationId || !groupModalOpen.value) return
+    groupError.value = apiErrorMessage(
+      requestError,
+      'Não foi possível carregar as informações das matrizes.',
+    )
+  } finally {
+    if (preparationId === groupPreparationId) groupPreparing.value = false
+  }
+}
+
+function closeGroupModal(): void {
+  if (groupLoading.value) return
+  groupPreparationId += 1
+  groupModalOpen.value = false
+  groupCandidates.value = []
+  groupPreparing.value = false
+  groupError.value = ''
+}
+
+function formatGroupSize(widthMm: number, heightMm: number): string {
+  const number = (value: number) =>
+    new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value / 10)
+  const width = number(widthMm)
+  const height = number(heightMm)
+  return width === height ? `${width} cm` : `${width} × ${height} cm`
+}
+
+async function applyGrouping(name: string): Promise<void> {
+  const candidates = groupCandidates.value
+  const matrixIds = candidates.flatMap((design) => design.matrizes.map((matrix) => matrix.id))
+  if (matrixIds.length < 2) return
+
+  groupLoading.value = true
+  groupError.value = ''
+
+  try {
+    const result = await catalogService.groupMatrices(matrixIds, name)
+    const originalIds = new Set(result.desenho_ids_originais)
+    const originalCards = items.value.filter((item) => originalIds.has(item.id))
+    const categories = originalCards.map((item) => item.categoria)
+    const commonCategory = categories.every(
+      (category) => category?.id === categories[0]?.id,
+    )
+      ? categories[0] ?? null
+      : null
+    const groupedCard: DesenhoCard = {
+      id: result.desenho_id,
+      nome: result.nome,
+      favorito: originalCards.some((item) => item.favorito),
+      categoria: commonCategory,
+      preview_url: originalCards.find((item) => item.preview_url)?.preview_url ?? null,
+      agrupado: true,
+      quantidade_variacoes: result.quantidade_variacoes,
+      tamanhos_disponiveis: Array.from(
+        new Set(
+          candidates.flatMap((design) =>
+            design.matrizes.map((matrix) =>
+              formatGroupSize(matrix.largura_mm, matrix.altura_mm),
+            ),
+          ),
+        ),
+      ),
+    }
+    const firstIndex = items.value.findIndex((item) => originalIds.has(item.id))
+    const remainingItems = items.value.filter((item) => !originalIds.has(item.id))
+    remainingItems.splice(Math.max(0, firstIndex), 0, groupedCard)
+    items.value = remainingItems
+    total.value = Math.max(0, total.value - originalCards.length + 1)
+    hasMore.value = items.value.length < total.value
+    catalogStore.invalidateCatalog()
+
+    groupModalOpen.value = false
+    groupCandidates.value = []
+    selectionMode.value = false
+    selected.value = new Map()
+    showFavoriteFeedback(
+      `${result.quantidade_variacoes} matrizes agrupadas em “${result.nome}”.`,
+    )
+  } catch (requestError) {
+    groupError.value = apiErrorMessage(
+      requestError,
+      'Não foi possível agrupar as matrizes selecionadas.',
+    )
+  } finally {
+    groupLoading.value = false
+  }
 }
 
 async function applyBulkCategory(): Promise<void> {
@@ -435,6 +566,8 @@ async function openDetail(id: number): Promise<void> {
 function closeDetail(): void {
   editingDetail.value = false
   confirmingRemoval.value = false
+  confirmingUngroup.value = false
+  ungroupError.value = ''
   detail.value = null
 }
 
@@ -473,6 +606,31 @@ async function moveDetailToTrash(): Promise<void> {
   }
 }
 
+async function ungroupDetail(): Promise<void> {
+  if (!detail.value?.agrupado) return
+  const designName = detail.value.nome
+  const variationCount = detail.value.matrizes.length
+  ungroupLoading.value = true
+  ungroupError.value = ''
+
+  try {
+    await catalogService.ungroupDesign(detail.value.id)
+    catalogStore.invalidateCatalog()
+    closeDetail()
+    await loadCatalog()
+    showFavoriteFeedback(
+      `${designName} foi separado em ${variationCount} ${variationCount === 1 ? 'matriz' : 'matrizes'}.`,
+    )
+  } catch (requestError) {
+    ungroupError.value = apiErrorMessage(
+      requestError,
+      'Não foi possível desfazer o agrupamento.',
+    )
+  } finally {
+    ungroupLoading.value = false
+  }
+}
+
 async function handleEditSaved(): Promise<void> {
   if (!detail.value) return
   const designId = detail.value.id
@@ -488,6 +646,9 @@ async function handleEditSaved(): Promise<void> {
     favorito: updatedDetail.favorito,
     categoria: updatedDetail.categoria,
     preview_url: updatedDetail.preview_url,
+    agrupado: updatedDetail.agrupado,
+    quantidade_variacoes: updatedDetail.quantidade_variacoes,
+    tamanhos_disponiveis: updatedDetail.tamanhos_disponiveis,
   }
 
   if (matchesCurrentFilters(updatedCard)) {
@@ -502,6 +663,7 @@ async function handleEditSaved(): Promise<void> {
 watch(query, scheduleSearch)
 watch([favoritesOnly, selectedCategory, uncategorizedOnly], loadCatalog)
 watch(loadMoreSentinel, syncLoadMoreObserver)
+watch(selectionEntryButton, syncSelectionEntryObserver)
 watch([hasMore, loading, loadingMore], async () => {
   await nextTick()
   syncLoadMoreObserver()
@@ -517,6 +679,13 @@ onMounted(() => {
       },
       { rootMargin: LOAD_MORE_ROOT_MARGIN },
     )
+    selectionEntryObserver = new IntersectionObserver(
+      ([entry]) => {
+        showFloatingSelectionButton.value = Boolean(entry && !entry.isIntersecting)
+      },
+      { threshold: 0 },
+    )
+    syncSelectionEntryObserver()
   }
 
   loadCatalog()
@@ -528,11 +697,16 @@ onBeforeUnmount(() => {
   window.clearTimeout(searchTimer)
   window.clearTimeout(feedbackTimer)
   loadMoreObserver?.disconnect()
+  selectionEntryObserver?.disconnect()
 })
 </script>
 
 <template>
-  <section class="mx-auto max-w-[1500px]" :aria-busy="loading">
+  <section
+    class="mx-auto max-w-[1500px]"
+    :class="selectionMode ? 'pb-[22rem] sm:pb-52 lg:pb-28' : ''"
+    :aria-busy="loading"
+  >
     <header class="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
       <div>
         <h1 class="font-serif text-4xl text-purple md:text-5xl">Seu catálogo de bordados</h1>
@@ -541,6 +715,7 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap gap-3 self-start">
         <button
           v-if="!selectionMode"
+          ref="selectionEntryButton"
           class="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 py-3 font-semibold text-purple shadow-sm transition hover:bg-cream"
           @click="startSelection"
         >
@@ -726,13 +901,14 @@ onBeforeUnmount(() => {
     <LoadingSpinner />
   </div>
   <DesignModal
-    v-if="detail && !editingDetail && !confirmingRemoval"
+    v-if="detail && !editingDetail && !confirmingRemoval && !confirmingUngroup"
     :design="detail"
     :favorite-loading="favoritePendingIds.has(detail.id)"
     @close="closeDetail"
     @edit="editingDetail = true"
     @favorite="toggleFavorite"
     @remove="confirmingRemoval = true"
+    @ungroup="confirmingUngroup = true"
   />
   <DesignEditModal
     v-if="detail && editingDetail"
@@ -749,19 +925,40 @@ onBeforeUnmount(() => {
     @cancel="confirmingRemoval = false"
     @confirm="moveDetailToTrash"
   />
+  <UngroupConfirmModal
+    v-if="detail && confirmingUngroup"
+    :design-name="detail.nome"
+    :variation-count="detail.matrizes.length"
+    :loading="ungroupLoading"
+    :error="ungroupError"
+    @cancel="confirmingUngroup = false; ungroupError = ''"
+    @confirm="ungroupDetail"
+  />
 
   <div
     v-if="favoriteFeedback"
-    class="fixed bottom-5 right-5 z-[80] max-w-sm rounded-xl bg-purple px-4 py-3 text-sm font-medium text-white shadow-soft"
+    class="fixed right-5 z-[80] max-w-sm rounded-xl bg-purple px-4 py-3 text-sm font-medium text-white shadow-soft"
+    :class="showFloatingSelectionButton && !selectionMode ? 'bottom-24' : 'bottom-5'"
     role="status"
     aria-live="polite"
   >
     {{ favoriteFeedback }}
   </div>
 
+  <button
+    v-if="!selectionMode && showFloatingSelectionButton && visibleItems.length"
+    type="button"
+    class="fixed bottom-5 right-5 z-40 inline-flex items-center justify-center gap-2 rounded-full bg-purple px-5 py-3 font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-purple/90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-purple/25"
+    aria-label="Iniciar seleção de matrizes"
+    @click="startSelection"
+  >
+    <ListChecks :size="20" />
+    Selecionar matrizes
+  </button>
+
   <div
     v-if="selectionMode"
-    class="fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-2xl md:left-[16rem] md:right-6 lg:flex-row lg:items-center lg:px-6"
+    class="fixed bottom-4 left-4 right-4 z-50 flex max-h-[calc(100vh-2rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-white p-4 shadow-2xl md:left-[16rem] md:right-6 lg:flex-row lg:items-center lg:overflow-visible lg:px-6"
   >
     <div class="shrink-0" aria-live="polite">
       <strong class="text-purple">{{ selectedDesigns.length }}</strong>
@@ -794,6 +991,20 @@ onBeforeUnmount(() => {
     <div class="flex flex-col gap-2 sm:flex-row">
       <button
         type="button"
+        class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-purple px-4 py-2.5 font-semibold text-purple transition hover:bg-purple hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+        :disabled="!canGroupSelection"
+        :title="selectedDesigns.some((design) => design.agrupado)
+          ? 'Desenhos já agrupados não podem entrar em um novo agrupamento.'
+          : selectedDesigns.length < 2
+            ? 'Selecione pelo menos duas matrizes.'
+            : undefined"
+        @click="openGroupConfirmation"
+      >
+        <Combine :size="18" />
+        Agrupar
+      </button>
+      <button
+        type="button"
         class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line px-4 py-2.5 font-semibold text-purple"
         :disabled="!selectedDesigns.length"
         @click="openCreateShowcase"
@@ -821,6 +1032,15 @@ onBeforeUnmount(() => {
     :failures="bulkCategoryFailures"
     @cancel="closeBulkCategoryModal"
     @confirm="applyBulkCategory"
+  />
+  <GroupDesignsModal
+    v-if="groupModalOpen"
+    :designs="groupCandidates"
+    :preparing="groupPreparing"
+    :loading="groupLoading"
+    :error="groupError"
+    @cancel="closeGroupModal"
+    @confirm="applyGrouping"
   />
   <ShowcaseCreateModal
     v-if="createModalOpen"

@@ -37,6 +37,9 @@ class DesenhoCardResponse(BaseModel):
     favorito: bool
     categoria: CategoriaDetalheResponse | None
     preview_url: str | None
+    agrupado: bool = False
+    quantidade_variacoes: int = 1
+    tamanhos_disponiveis: list[str] = Field(default_factory=list)
 
 
 class CatalogoDesenhosResponse(BaseModel):
@@ -50,6 +53,8 @@ class CatalogoDesenhosResponse(BaseModel):
 
 class MatrizVariacaoResponse(BaseModel):
     id: int
+    nome_arquivo: str
+    preview_url: str | None
     formato: str
     rotulo_tamanho: str | None
     largura_mm: float
@@ -61,10 +66,9 @@ class MatrizVariacaoResponse(BaseModel):
     download_url: str
 
 
-class DesenhoDetalheResponse(DesenhoResumoResponse):
+class DesenhoDetalheResponse(DesenhoCardResponse):
+    categoria_id: int | None
     descricao: str | None
-    categoria: CategoriaDetalheResponse | None
-    preview_url: str | None
     matrizes: list[MatrizVariacaoResponse]
 
 
@@ -102,3 +106,64 @@ class CategorizarDesenhosLoteResponse(BaseModel):
     atualizados: int
     desenho_ids_atualizados: list[int]
     falhas: list[FalhaCategorizacaoLoteResponse]
+
+
+class AgruparMatrizesRequest(BaseModel):
+    matriz_ids: list[int] = Field(min_length=2, max_length=100)
+    nome: str = Field(min_length=1, max_length=255)
+
+    @field_validator("matriz_ids")
+    @classmethod
+    def validar_matriz_ids(cls, matriz_ids: list[int]) -> list[int]:
+        if any(matriz_id < 1 for matriz_id in matriz_ids):
+            raise ValueError("Os IDs das matrizes devem ser maiores que zero.")
+        if len(matriz_ids) != len(set(matriz_ids)):
+            raise ValueError("Cada matriz deve aparecer somente uma vez.")
+        return matriz_ids
+
+    @field_validator("nome")
+    @classmethod
+    def normalizar_nome(cls, nome: str) -> str:
+        nome = nome.strip()
+        if not nome:
+            raise ValueError("Informe o nome do desenho agrupado.")
+        return nome
+
+
+class PrepararAgrupamentoRequest(BaseModel):
+    desenho_ids: list[int] = Field(min_length=2, max_length=100)
+
+    @field_validator("desenho_ids")
+    @classmethod
+    def validar_desenho_ids(cls, desenho_ids: list[int]) -> list[int]:
+        if any(desenho_id < 1 for desenho_id in desenho_ids):
+            raise ValueError("Os IDs dos desenhos devem ser maiores que zero.")
+        if len(desenho_ids) != len(set(desenho_ids)):
+            raise ValueError("Cada desenho deve aparecer somente uma vez.")
+        return desenho_ids
+
+
+class AgrupamentoDesenhoResponse(BaseModel):
+    desenho_id: int
+    nome: str
+    quantidade_variacoes: int
+    matriz_ids: list[int]
+    desenho_ids_originais: list[int]
+
+
+class DesagruparDesenhoResponse(BaseModel):
+    desenho_id_removido: int
+    desenho_ids_restaurados: list[int]
+
+
+class BaixarMatrizesZipRequest(BaseModel):
+    matriz_ids: list[int] = Field(min_length=1, max_length=100)
+
+    @field_validator("matriz_ids")
+    @classmethod
+    def validar_matriz_ids(cls, matriz_ids: list[int]) -> list[int]:
+        if any(matriz_id < 1 for matriz_id in matriz_ids):
+            raise ValueError("Os IDs das matrizes devem ser maiores que zero.")
+        if len(matriz_ids) != len(set(matriz_ids)):
+            raise ValueError("Cada matriz deve aparecer somente uma vez.")
+        return matriz_ids

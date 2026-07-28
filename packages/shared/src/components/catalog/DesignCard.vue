@@ -120,6 +120,11 @@ onBeforeUnmount(() => {
 
     <div class="p-4">
       <h2 class="truncate font-semibold text-purple">{{ design.nome }}</h2>
+      <p v-if="design.agrupado" class="mt-2 text-xs font-medium text-terracotta">
+        {{ design.quantidade_variacoes }}
+        {{ design.quantidade_variacoes === 1 ? 'tamanho' : 'tamanhos' }}:
+        {{ design.tamanhos_disponiveis.join(', ') }}
+      </p>
       <span
         v-if="design.categoria"
         class="mt-3 inline-block rounded-full bg-[#EDF3ED] px-3 py-1 text-xs font-medium text-sage"

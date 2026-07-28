@@ -13,6 +13,7 @@ O projeto oferece duas experiências que consomem a mesma API:
 ## Funcionalidades
 
 - catálogo visual com pesquisa, paginação progressiva, categorias e favoritos;
+- agrupamento manual e reversível do mesmo desenho em diferentes tamanhos;
 - importação unitária ou em lote de matrizes `.PES`;
 - extração de dimensões, pontos e cores, com geração de preview PNG;
 - backup do arquivo original no MinIO e download com o nome preservado;

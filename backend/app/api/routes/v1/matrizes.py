@@ -61,6 +61,45 @@ async def baixar_matriz(
     )
 
 
+@router.get(
+    "/matrizes/{matriz_id}/preview",
+    summary="Visualizar preview da variação",
+)
+async def visualizar_preview_matriz(
+    matriz_id: Annotated[int, Path(ge=1)],
+    session: DbSession,
+) -> StreamingResponse:
+    preview_key = await session.scalar(
+        select(Desenho.imagem_preview_chave)
+        .join(Matriz, Matriz.desenho_id == Desenho.id)
+        .where(
+            Matriz.id == matriz_id,
+            Desenho.excluido_em.is_(None),
+        )
+    )
+    if preview_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Preview não disponível para esta matriz.",
+        )
+
+    try:
+        content_type, content = await ObjectStorage().open_object_stream(preview_key)
+    except ClientError as error:
+        error_code = error.response.get("Error", {}).get("Code")
+        if error_code in {"404", "NoSuchKey", "NotFound"}:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Preview não encontrado no armazenamento.",
+            ) from error
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Não foi possível acessar o armazenamento.",
+        ) from error
+
+    return StreamingResponse(content, media_type=content_type or "image/png")
+
+
 @router.patch("/matrizes/{matriz_id}")
 async def atualizar_matriz(
     matriz_id: Annotated[int, Path(ge=1)],

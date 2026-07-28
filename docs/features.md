@@ -20,6 +20,11 @@ Este documento registra somente comportamentos presentes no código atual.
 - edição de nome, categoria e dados de origem;
 - seleção de várias matrizes para aplicar uma categoria com confirmação e
   resultado individual;
+- agrupamento manual de duas ou mais matrizes como variações de tamanho do mesmo
+  desenho, sem alterar os arquivos ou os metadados originais;
+- card agrupado com quantidade de variações e tamanhos disponíveis;
+- seleção e download de algumas ou todas as variações em um único arquivo ZIP;
+- desagrupamento reversível, restaurando os cards originais;
 - criação, edição e exclusão segura de categorias;
 - marcação e filtro de favoritos.
 
@@ -41,6 +46,8 @@ Este documento registra somente comportamentos presentes no código atual.
 
 - arquivo original armazenado no MinIO com chave interna aleatória;
 - nome original mantido no banco e restaurado no download;
+- ZIP de variações gerado em arquivo temporário e transmitido sem manter todos
+  os `.PES` em memória;
 - remoção lógica para lixeira, com preview, restauração e prazo configurável;
 - exclusão permanente dos registros, preview e backup relacionados.
 

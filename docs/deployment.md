@@ -47,6 +47,7 @@ S3_ACCESS_KEY=trocar_por_chave
 S3_SECRET_KEY=trocar_por_segredo
 S3_BUCKET=matrizes-bordado
 S3_REGION=us-east-1
+MAX_ZIP_DOWNLOAD_SIZE_BYTES=1073741824
 API_PUBLIC_URL=https://api.seudominio.com
 FRONTEND_PUBLIC_URL=https://app.seudominio.com
 TRASH_RETENTION_DAYS=30
@@ -65,6 +66,10 @@ para o Dokploy. Não coloque a senha nem o hash em variáveis `VITE_*`.
 `CORS_ALLOWED_ORIGINS` recebe origens do site e, quando aplicável, do WebView
 desktop. `VITE_API_URL` é argumento de build: sua alteração exige reconstruir a
 imagem do frontend.
+
+`MAX_ZIP_DOWNLOAD_SIZE_BYTES` limita a soma dos arquivos incluídos em um ZIP.
+O padrão é 1 GiB. Garanta que o container possua espaço temporário suficiente
+para pelo menos um ZIP no limite por download simultâneo.
 
 Durante a investigação de latência, mantenha `REQUEST_DIAGNOSTICS_ENABLED=true`
 e consulte [Diagnóstico de desempenho](diagnostico-desempenho.md). Depois da
@@ -106,6 +111,8 @@ O container usa `/app` como diretório de trabalho. Executar o Alembic a partir 
 - previews, filtros e ação **Carregar mais desenhos** funcionam;
 - importação de um arquivo de teste grava banco e storage;
 - download preserva o nome original;
+- agrupar matrizes cria um único card, o ZIP baixa as variações selecionadas e
+  desfazer o agrupamento restaura os cards originais;
 - frontend não apresenta erros de CORS;
 - criação e abertura pública de vitrine usam os domínios corretos.
 

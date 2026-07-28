@@ -4,10 +4,10 @@ import { AlertCircle, CheckCircle2, Download, ImageOff, MapPin, Pencil, Send, St
 
 import type { DesenhoDetalhe, MatrizVariacao } from '@catalogo-bordados/shared'
 import { apiErrorMessage } from '@catalogo-bordados/shared'
-import { apiAssetUrl } from '@catalogo-runtime/services/api'
 import { catalogService } from '@catalogo-runtime/services/catalogService'
 import { machineTransferAdapter } from '@catalogo-runtime/platform/machineTransfer'
 
+import ApiImage from '../ui/ApiImage.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 import MachineTransferModal from './MachineTransferModal.vue'
 
@@ -85,9 +85,9 @@ onBeforeUnmount(() => {
       class="grid max-h-[94vh] w-full max-w-[1000px] overflow-y-auto rounded-3xl bg-white shadow-2xl md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
     >
       <div class="flex min-h-72 items-center justify-center bg-cream p-6 sm:min-h-96 sm:p-10">
-        <img
+        <ApiImage
           v-if="design.preview_url"
-          :src="apiAssetUrl(design.preview_url)!"
+          :path="design.preview_url"
           :alt="`Miniatura ampliada do bordado ${design.nome}`"
           class="max-h-[650px] w-full object-contain"
         />

@@ -1,6 +1,8 @@
 import type { AxiosInstance } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 
+import axios from 'axios'
+
 import { createAuthService } from './authService'
 
 function createApiMock() {
@@ -60,5 +62,23 @@ describe('auth service', () => {
 
     service.setSessionToken(null)
     expect(defaults.headers.common.Authorization).toBeUndefined()
+  })
+
+  it('distinguishes an expired session from a temporary network failure', () => {
+    const { api } = createApiMock()
+    const service = createAuthService(api)
+
+    expect(
+      service.isUnauthorized(
+        new axios.AxiosError(
+          'unauthorized',
+          'ERR_BAD_REQUEST',
+          undefined,
+          undefined,
+          { status: 401 } as never,
+        ),
+      ),
+    ).toBe(true)
+    expect(service.isUnauthorized(new Error('offline'))).toBe(false)
   })
 })

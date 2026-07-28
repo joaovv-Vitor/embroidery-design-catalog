@@ -23,7 +23,16 @@ function createService(
     refresh: vi.fn().mockResolvedValue(session),
     logout: vi.fn().mockResolvedValue(undefined),
     setSessionToken: vi.fn(),
+    isUnauthorized: vi.fn().mockReturnValue(false),
     ...overrides,
+  }
+}
+
+function createTokenStorage() {
+  return {
+    load: vi.fn<() => Promise<string | null>>().mockResolvedValue(null),
+    save: vi.fn<(token: string) => Promise<void>>().mockResolvedValue(),
+    clear: vi.fn<() => Promise<void>>().mockResolvedValue(),
   }
 }
 
@@ -46,9 +55,11 @@ describe('auth store', () => {
 
   it('uses a bearer token in memory for the desktop session', async () => {
     const service = createService()
+    const tokenStorage = createTokenStorage()
     const store = createAuthStore(service, {
       rememberDevice: true,
       deviceName: 'Aplicativo desktop',
+      tokenStorage,
     })
 
     await store.login({
@@ -63,18 +74,68 @@ describe('auth store', () => {
       deviceName: 'Aplicativo desktop',
     })
     expect(service.setSessionToken).toHaveBeenCalledWith('new-token')
+    expect(tokenStorage.save).toHaveBeenCalledWith('new-token')
     expect(store.session.value).not.toHaveProperty('session_token')
+  })
+
+  it('restores and rotates the saved desktop token on startup', async () => {
+    const service = createService()
+    const tokenStorage = createTokenStorage()
+    tokenStorage.load.mockResolvedValue('saved-token')
+    const store = createAuthStore(service, { tokenStorage })
+
+    await expect(store.initialize()).resolves.toBe(true)
+
+    expect(service.setSessionToken).toHaveBeenNthCalledWith(1, 'saved-token')
+    expect(service.refresh).toHaveBeenCalledTimes(1)
+    expect(service.current).not.toHaveBeenCalled()
+    expect(service.setSessionToken).toHaveBeenLastCalledWith('new-token')
+    expect(tokenStorage.save).toHaveBeenCalledWith('new-token')
+  })
+
+  it('removes an expired saved token rejected by the backend', async () => {
+    const unauthorized = new Error('unauthorized')
+    const service = createService({
+      refresh: vi.fn().mockRejectedValue(unauthorized),
+      isUnauthorized: vi.fn(error => error === unauthorized),
+    })
+    const tokenStorage = createTokenStorage()
+    tokenStorage.load.mockResolvedValue('expired-token')
+    const store = createAuthStore(service, { tokenStorage })
+
+    await expect(store.initialize()).resolves.toBe(false)
+
+    expect(tokenStorage.clear).toHaveBeenCalledTimes(1)
+    expect(service.setSessionToken).toHaveBeenLastCalledWith(null)
+    expect(store.status.value).toBe('anonymous')
+  })
+
+  it('keeps the saved token when refresh fails because the API is offline', async () => {
+    const service = createService({
+      refresh: vi.fn().mockRejectedValue(new Error('offline')),
+    })
+    const tokenStorage = createTokenStorage()
+    tokenStorage.load.mockResolvedValue('saved-token')
+    const store = createAuthStore(service, { tokenStorage })
+
+    await expect(store.initialize()).resolves.toBe(false)
+
+    expect(tokenStorage.clear).not.toHaveBeenCalled()
+    expect(service.setSessionToken).toHaveBeenLastCalledWith(null)
+    expect(store.status.value).toBe('anonymous')
   })
 
   it('clears local authentication even when remote logout fails', async () => {
     const service = createService({
       logout: vi.fn().mockRejectedValue(new Error('offline')),
     })
-    const store = createAuthStore(service)
+    const tokenStorage = createTokenStorage()
+    const store = createAuthStore(service, { tokenStorage })
     await store.initialize()
 
     await expect(store.logout()).rejects.toThrow('offline')
 
+    expect(tokenStorage.clear).toHaveBeenCalledTimes(1)
     expect(service.setSessionToken).toHaveBeenLastCalledWith(null)
     expect(store.status.value).toBe('anonymous')
     expect(store.session.value).toBeNull()

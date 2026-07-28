@@ -3,8 +3,8 @@ import { ImageOff, Send, X } from 'lucide-vue-next'
 import { ref } from 'vue'
 
 import type { DesenhoCard } from '@catalogo-bordados/shared'
-import { apiAssetUrl } from '@catalogo-runtime/services/api'
 
+import ApiImage from '../ui/ApiImage.vue'
 import LoadingSpinner from '../ui/LoadingSpinner.vue'
 
 defineProps<{
@@ -69,7 +69,7 @@ function submit(): void {
         <ul class="mt-3 space-y-2">
           <li v-for="design in designs" :key="design.id" class="flex items-center gap-3 rounded-xl border border-line p-2">
             <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-cream p-1">
-              <img v-if="design.preview_url" :src="apiAssetUrl(design.preview_url)!" :alt="`Preview de ${design.nome}`" class="h-full w-full object-contain" />
+              <ApiImage v-if="design.preview_url" :path="design.preview_url" :alt="`Preview de ${design.nome}`" class="h-full w-full object-contain" />
               <ImageOff v-else :size="20" class="text-muted" />
             </div>
             <span class="min-w-0 flex-1 truncate text-sm font-medium text-purple">{{ design.nome }}</span>

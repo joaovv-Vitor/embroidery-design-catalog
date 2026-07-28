@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, ImageOff, Star } from 'lucide-vue-next'
 
 import type { DesenhoCard } from '@catalogo-bordados/shared'
-import { apiAssetUrl } from '@catalogo-runtime/services/api'
+
+import ApiImage from '../ui/ApiImage.vue'
 
 const props = defineProps<{
   design: DesenhoCard
@@ -24,7 +25,6 @@ const card = ref<HTMLElement | null>(null)
 const previewStatus = ref<'waiting' | 'loading' | 'loaded' | 'failed' | 'missing'>(
   props.design.preview_url ? 'waiting' : 'missing',
 )
-const previewUrl = computed(() => apiAssetUrl(props.design.preview_url))
 let observer: IntersectionObserver | null = null
 
 function loadPreview(): void {
@@ -42,7 +42,7 @@ function handlePreviewError(): void {
 }
 
 onMounted(() => {
-  if (!previewUrl.value) return
+  if (!props.design.preview_url) return
   if (!('IntersectionObserver' in window)) {
     loadPreview()
     return
@@ -74,9 +74,9 @@ onBeforeUnmount(() => {
     @keydown.space.prevent="selectionMode ? $emit('select', design) : $emit('open', design.id)"
   >
     <div class="relative aspect-square bg-cream p-5">
-      <img
-        v-if="previewUrl && (previewStatus === 'loading' || previewStatus === 'loaded')"
-        :src="previewUrl!"
+      <ApiImage
+        v-if="design.preview_url && (previewStatus === 'loading' || previewStatus === 'loaded')"
+        :path="design.preview_url"
         :alt="`Preview de ${design.nome}`"
         class="h-full w-full object-contain transition-opacity duration-200"
         :class="previewStatus === 'loaded' ? 'opacity-100' : 'opacity-0'"

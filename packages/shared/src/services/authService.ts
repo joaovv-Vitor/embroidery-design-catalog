@@ -21,6 +21,7 @@ export interface AuthService {
   refresh(): Promise<AuthSessionResponse>
   logout(): Promise<void>
   setSessionToken(token: string | null): void
+  isUnauthorized(error: unknown): boolean
 }
 
 export function createAuthService(api: AxiosInstance): AuthService {
@@ -50,6 +51,9 @@ export function createAuthService(api: AxiosInstance): AuthService {
         return
       }
       delete api.defaults.headers.common.Authorization
+    },
+    isUnauthorized(error: unknown): boolean {
+      return axios.isAxiosError(error) && error.response?.status === 401
     },
   }
 }

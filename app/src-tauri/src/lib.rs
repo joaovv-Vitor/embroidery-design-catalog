@@ -12,6 +12,7 @@ use uuid::Uuid;
 use walkdir::WalkDir;
 
 mod machine_transfer;
+mod session_token_store;
 
 #[derive(Default)]
 struct SelectedDirectoryState {
@@ -210,7 +211,10 @@ pub fn run() {
             read_selected_pes_file,
             clear_selected_directory,
             machine_transfer::list_removable_drives,
-            machine_transfer::write_pes_to_removable_drive
+            machine_transfer::write_pes_to_removable_drive,
+            session_token_store::save_admin_session_token,
+            session_token_store::load_admin_session_token,
+            session_token_store::clear_admin_session_token
         ])
         .run(tauri::generate_context!())
         .expect("erro ao executar o Catálogo de Bordados");

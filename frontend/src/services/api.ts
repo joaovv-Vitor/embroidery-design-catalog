@@ -27,3 +27,16 @@ export function apiAssetUrl(path: string | null): string | null {
   const origin = new URL(base, window.location.origin).origin
   return new URL(path, origin).toString()
 }
+
+export async function loadApiAsset(
+  path: string,
+  _signal?: AbortSignal,
+): Promise<string> {
+  const url = apiAssetUrl(path)
+  if (!url) throw new Error('O preview informado é inválido.')
+  return url
+}
+
+export function releaseApiAsset(_url: string): void {
+  // O navegador gerencia o ciclo de vida das URLs HTTP e o cache dos previews.
+}

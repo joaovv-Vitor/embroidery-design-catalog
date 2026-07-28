@@ -80,17 +80,22 @@ async function saveCategory(): Promise<void> {
     }
 
     if (editingId.value === null) {
-      await catalogService.createCategory(data)
+      const createdCategory = await catalogService.createCategory(data)
+      catalogStore.upsertCategory(createdCategory)
+      categories.value = [...categories.value, createdCategory]
+        .sort((left, right) => left.nome.localeCompare(right.nome, 'pt-BR'))
       success.value = 'Categoria criada com sucesso.'
     } else {
-      await catalogService.updateCategory(editingId.value, data)
+      const updatedCategory = await catalogService.updateCategory(editingId.value, data)
+      catalogStore.upsertCategory(updatedCategory)
+      categories.value = categories.value
+        .map((category) => category.id === updatedCategory.id ? updatedCategory : category)
+        .sort((left, right) => left.nome.localeCompare(right.nome, 'pt-BR'))
       success.value = 'Categoria atualizada com sucesso.'
     }
 
-    catalogStore.invalidateAll()
     formOpen.value = false
     editingId.value = null
-    await loadCategories()
   } catch (requestError) {
     error.value = apiErrorMessage(requestError, 'Não foi possível salvar a categoria.')
   } finally {
@@ -110,7 +115,7 @@ async function deleteCategory(category: Categoria): Promise<void> {
 
   try {
     await catalogService.deleteCategory(category.id)
-    catalogStore.invalidateAll()
+    catalogStore.removeCategory(category.id)
     categories.value = categories.value.filter((item) => item.id !== category.id)
     success.value = 'Categoria excluída com sucesso.'
   } catch (requestError) {

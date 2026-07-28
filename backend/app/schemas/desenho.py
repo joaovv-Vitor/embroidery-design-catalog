@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.tag import TagResumoResponse
 
-CATALOG_DEFAULT_PAGE_SIZE = 24
+CATALOG_DEFAULT_PAGE_SIZE = 12
 CATALOG_MAX_PAGE_SIZE = 50
 
 

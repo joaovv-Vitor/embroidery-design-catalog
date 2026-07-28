@@ -6,7 +6,7 @@ const catalogResponse = {
   itens: [],
   total: 0,
   pagina: 1,
-  por_pagina: 24,
+  por_pagina: 12,
   total_paginas: 0,
   tem_mais: false,
 }
@@ -66,6 +66,62 @@ describe('catalog store', () => {
 
     expect(tags).toHaveBeenCalledTimes(2)
     expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('updates categories without discarding the cached catalog', async () => {
+    const response = {
+      ...catalogResponse,
+      itens: [{
+        id: 1,
+        nome: 'Rosa',
+        favorito: false,
+        categoria: { id: 1, nome: 'Flores', cor: null, icone: null },
+        tags: [],
+        preview_url: null,
+      }],
+    }
+    const list = vi.fn().mockResolvedValue(response)
+    const categories = vi.fn().mockResolvedValue([
+      { id: 1, nome: 'Flores', cor: null, icone: null, criado_em: '' },
+    ])
+    const store = createCatalogStore({ list, categories, tags: vi.fn() })
+
+    await store.getCategories()
+    const firstCatalog = await store.getCatalog({})
+    store.upsertCategory({ id: 1, nome: 'Florais', cor: '#ffffff', icone: null, criado_em: '' })
+    const secondCatalog = await store.getCatalog({})
+
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(categories).toHaveBeenCalledTimes(1)
+    expect(firstCatalog.itens[0]?.categoria?.nome).toBe('Florais')
+    expect(secondCatalog.itens[0]?.categoria?.nome).toBe('Florais')
+  })
+
+  it('updates tags without discarding the cached catalog', async () => {
+    const response = {
+      ...catalogResponse,
+      itens: [{
+        id: 1,
+        nome: 'Coelho',
+        favorito: false,
+        categoria: null,
+        tags: [{ id: 1, nome: 'Infantil' }],
+        preview_url: null,
+      }],
+    }
+    const list = vi.fn().mockResolvedValue(response)
+    const tags = vi.fn().mockResolvedValue([{ id: 1, nome: 'Infantil', criado_em: '' }])
+    const store = createCatalogStore({ list, categories: vi.fn(), tags })
+
+    await store.getTags()
+    const firstCatalog = await store.getCatalog({})
+    store.upsertTag({ id: 1, nome: 'Crianças', criado_em: '' })
+    const secondCatalog = await store.getCatalog({})
+
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(tags).toHaveBeenCalledTimes(1)
+    expect(firstCatalog.itens[0]?.tags[0]?.nome).toBe('Crianças')
+    expect(secondCatalog.itens[0]?.tags[0]?.nome).toBe('Crianças')
   })
 
   it('identifies late catalog responses after a newer request starts', () => {

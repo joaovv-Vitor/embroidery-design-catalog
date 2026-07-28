@@ -50,7 +50,7 @@ Windows com um dispositivo apropriado conectado.
 
 ### Catálogo e organização
 
-- [ ] A primeira consulta carrega no máximo 24 desenhos.
+- [ ] A primeira consulta carrega no máximo 12 desenhos em telas maiores e 8 em telas menores.
 - [ ] Pesquisa, categoria, tag, favoritos e ordenação retornam resultados corretos.
 - [ ] Categoria, uma tag e favoritos podem ser combinados na mesma consulta.
 - [ ] **Carregar mais desenhos** não duplica cards.

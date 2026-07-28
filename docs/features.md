@@ -10,7 +10,7 @@ Este documento registra somente comportamentos presentes no código atual.
 - pesquisa por nome do desenho ou nome da categoria;
 - filtros combináveis por categoria, uma tag e favoritos;
 - ordenação por nome, criação ou atualização;
-- paginação de até 50 itens, com 24 itens por padrão e ação de carregar mais;
+- paginação de até 50 itens, com 12 itens por padrão (8 em telas menores) e ação de carregar mais;
 - lazy loading, skeleton, fallback de imagem e cache HTTP de previews.
 
 ### Detalhes e organização

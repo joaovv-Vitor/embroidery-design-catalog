@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.importacao import Importacao
     from app.models.matriz import Matriz
 
 
@@ -21,3 +22,4 @@ class OrigemImportacao(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     matrizes: Mapped[list["Matriz"]] = relationship(back_populates="origem_importacao")
+    importacoes: Mapped[list["Importacao"]] = relationship(back_populates="origem_importacao")

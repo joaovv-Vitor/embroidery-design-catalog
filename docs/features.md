@@ -27,12 +27,16 @@ Este documento registra somente comportamentos presentes no código atual.
 ### Importação e previews
 
 - importação de um arquivo ou de vários `.PES`;
+- lote persistido antes do envio, com identificador e acompanhamento após reload;
+- no máximo três uploads simultâneos, sem uma requisição multipart gigante;
+- progresso real por quantidade de arquivos processados;
 - processamento individual: uma falha não interrompe todo o lote;
 - captura de caminhos relativos quando a plataforma fornece essa informação;
 - identificação opcional da origem e nome do lote;
 - SHA-256, dimensões, pontos, cores e limites extraídos pelo `pyembroidery`;
 - preview PNG gerado com Pillow;
-- relatório de arquivos importados e rejeitados, com motivo da falha.
+- relatório por arquivo com estados importado, duplicado, inválido ou erro;
+- resumo separado por status e atualização do catálogo somente ao concluir o lote.
 
 ### Backup, download e lixeira
 

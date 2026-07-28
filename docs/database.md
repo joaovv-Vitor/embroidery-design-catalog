@@ -15,8 +15,8 @@ do PNG; ele guarda as chaves dos objetos.
 | `arquivos_backup` | Nome original, hash, tamanho, MIME e chave do `.PES`. |
 | `origens_importacao` | Identificação informativa da origem do arquivo. |
 | `matrizes` | Variação, dimensões, pontos, cores e vínculos do arquivo. |
-| `importacoes` | Totais e status de uma execução de importação. |
-| `itens_importacao` | Resultado individual de cada arquivo processado. |
+| `importacoes` | Origem, totais e estado persistente de uma execução de importação. |
+| `itens_importacao` | Estado individual de cada arquivo aguardando, em processamento ou concluído. |
 | `vitrines` | Token, título, cliente, validade e estado público. |
 | `itens_vitrine` | Snapshot de nome e preview de cada opção compartilhada. |
 

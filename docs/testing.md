@@ -63,7 +63,14 @@ Windows com um dispositivo apropriado conectado.
 - [ ] Um `.PES` válido gera desenho, matriz, backup e preview.
 - [ ] Extensão inválida apresenta mensagem compreensível.
 - [ ] Um lote continua após falha individual.
-- [ ] O relatório apresenta processados, importados, rejeitados e motivos.
+- [ ] Uma seleção com 100 ou mais arquivos não depende de uma única requisição longa.
+- [ ] Nunca existem mais de três uploads de arquivos ativos simultaneamente.
+- [ ] O progresso apresenta “processados de total” usando dados persistidos do backend.
+- [ ] Recarregar a página retoma a consulta do lote ativo pelo identificador salvo.
+- [ ] Após reload, uploads que não chegaram ao servidor podem ser encerrados com erro explícito.
+- [ ] Timeout de um upload consulta o item antes de tentar novamente ou informar erro.
+- [ ] O relatório separa importados, duplicados, inválidos e erros com seus motivos.
+- [ ] Repetir arquivos já importados produz status duplicado sem criar novos desenhos.
 - [ ] Origem e caminho relativo aparecem nos detalhes quando informados.
 - [ ] A importação continua funcionando sem exigir ou atribuir tags.
 

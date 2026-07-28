@@ -77,6 +77,12 @@ Windows com um dispositivo apropriado conectado.
 - [ ] Previews são carregados progressivamente e falhas exibem fallback.
 - [ ] Detalhes, edição, favorito e download funcionam.
 - [ ] O nome original do `.PES` é preservado no download.
+- [ ] Selecionar duas ou mais matrizes abre a confirmação com preview e dados técnicos.
+- [ ] Confirmar o agrupamento substitui os cards originais por um card com tamanhos disponíveis.
+- [ ] Os detalhes do grupo preservam cada matriz como uma variação independente.
+- [ ] É possível baixar uma variação individual, algumas ou todas em um ZIP válido.
+- [ ] Desfazer o agrupamento restaura os cards, categorias e arquivos originais.
+- [ ] Matrizes que não pertencem ao grupo não podem ser incluídas no ZIP.
 
 ### Importação
 

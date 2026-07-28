@@ -18,11 +18,12 @@ Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 | Catálogo | `GET /catalogo/desenhos` | Pesquisa, filtros, ordenação e paginação. |
 | Categorias | `GET/POST /categorias`, `GET/PATCH/DELETE /categorias/{id}` | Gerenciamento das categorias. |
 | Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria e envio à lixeira. |
+| Agrupamentos | `POST /desenhos/agrupar/preparar`, `POST /desenhos/agrupar`, `POST /desenhos/{id}/desagrupar` | Confirmação, criação e reversão de grupos de tamanhos. |
 | Classificação em lote | `PATCH /desenhos/categoria-em-lote` | Aplica uma categoria a até 500 desenhos selecionados. |
 | Favoritos | `PATCH /desenhos/{id}/favorito` | Favoritar ou desfavoritar. |
 | Lixeira | `GET /desenhos/lixeira`, `POST /desenhos/{id}/restaurar`, `DELETE /desenhos/{id}/permanente` | Recuperação e exclusão definitiva. |
 | Importações | `POST /importacoes/lotes`, `POST /importacoes/lotes/{id}/itens/{item_id}/arquivo`, `GET /importacoes/{id}` | Lotes retomáveis, arquivos e progresso. |
-| Matrizes | `GET /matrizes/{id}/download`, `PATCH /matrizes/{id}` | Download original e edição da origem. |
+| Matrizes | `GET /matrizes/{id}/preview`, `GET /matrizes/{id}/download`, `POST /desenhos/{id}/download-zip`, `PATCH /matrizes/{id}` | Preview, download individual/ZIP e edição da origem. |
 | Vitrines públicas | `POST /vitrines`, `GET /vitrines/{token}` | Criação e visualização por token. |
 | Gestão de vitrines | `GET /vitrines`, `PATCH /vitrines/{id}/status`, `DELETE /vitrines/{id}` | Listagem, desativação e exclusão. |
 
@@ -76,6 +77,57 @@ ativos são atualizados na mesma transação. A resposta informa `atualizados`,
 `desenho_ids_atualizados` e uma falha individual para cada desenho inexistente
 ou que já esteja na lixeira.
 
+## Agrupamento de tamanhos
+
+O agrupamento é sempre iniciado pela administradora e não tenta inferir
+automaticamente arquivos semelhantes. A preparação recebe os desenhos
+selecionados e retorna nome do arquivo, preview, dimensões, pontos e cores:
+
+```http
+POST /api/v1/desenhos/agrupar/preparar
+```
+
+```json
+{
+  "desenho_ids": [12, 18, 25]
+}
+```
+
+Após a confirmação, o agrupamento recebe os IDs únicos das matrizes e o nome do
+novo card:
+
+```http
+POST /api/v1/desenhos/agrupar
+```
+
+```json
+{
+  "matriz_ids": [30, 41, 57],
+  "nome": "Ursinha floral"
+}
+```
+
+Os desenhos e arquivos originais não são modificados. Eles ficam vinculados a
+um desenho agrupador e deixam de aparecer como cards independentes. Para
+restaurá-los, use `POST /api/v1/desenhos/{id}/desagrupar`.
+
+O ZIP aceita de uma a 100 matrizes que pertençam ao desenho informado:
+
+```http
+POST /api/v1/desenhos/{id}/download-zip
+Content-Type: application/json
+```
+
+```json
+{
+  "matriz_ids": [30, 41, 57]
+}
+```
+
+O backend valida os IDs, nomes internos e o limite
+`MAX_ZIP_DOWNLOAD_SIZE_BYTES`. A montagem ocorre fora do event loop, em arquivo
+temporário removido ao terminar a resposta. Exceder o limite retorna `413`.
+
 ## Importação em lote
 
 O fluxo confiável cria primeiro um lote persistente:
@@ -121,6 +173,7 @@ compatibilidade.
 - `GET /api/v1/desenhos/{id}/preview` entrega o preview ativo com `ETag` e
   `Cache-Control`;
 - `GET /api/v1/desenhos/lixeira/{id}/preview` entrega o preview da lixeira;
+- `GET /api/v1/matrizes/{id}/preview` entrega o preview da variação original;
 - `GET /api/v1/matrizes/{id}/download` transmite o `.PES` original e envia
   `Content-Disposition` com o nome preservado;
 - previews públicos de vitrines usam tokens e não expõem o arquivo `.PES`.

@@ -74,6 +74,7 @@ seu ambiente. O arquivo `.env` é ignorado pelo Git.
 | `S3_SECRET_KEY` | Segredo do storage. |
 | `S3_BUCKET` | Bucket dos backups e previews. |
 | `S3_REGION` | Região informada ao cliente S3. |
+| `MAX_ZIP_DOWNLOAD_SIZE_BYTES` | Limite total das matrizes reunidas em um ZIP. |
 | `API_PUBLIC_URL` | URL pública usada na criação de links de vitrine. |
 | `FRONTEND_PUBLIC_URL` | URL pública usada para abrir a vitrine no site. |
 | `TRASH_RETENTION_DAYS` | Prazo de recuperação da lixeira. |

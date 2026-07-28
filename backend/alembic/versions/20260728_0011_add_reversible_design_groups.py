@@ -50,6 +50,19 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        sa.text(
+            "UPDATE desenhos "
+            "SET agrupamento_pai_id = NULL "
+            "WHERE agrupamento_pai_id IS NOT NULL"
+        )
+    )
+    op.execute(
+        sa.text(
+            "DELETE FROM desenhos "
+            "WHERE eh_agrupamento IS TRUE"
+        )
+    )
     op.drop_index(
         "ix_desenhos_agrupamento_pai_id",
         table_name="desenhos",

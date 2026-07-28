@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -13,13 +15,21 @@ class AgrupamentoDesenhoInvalidoError(Exception):
     """The selected designs cannot be grouped without losing information."""
 
 
+@dataclass(frozen=True, slots=True)
+class AgrupamentoDesenhoResultado:
+    desenho_id: int
+    nome: str
+    matriz_ids: tuple[int, ...]
+    desenho_ids_originais: tuple[int, ...]
+
+
 class AgrupamentoDesenhoService:
     async def agrupar(
         self,
         session: AsyncSession,
         matriz_ids: list[int],
         nome: str,
-    ) -> Desenho:
+    ) -> AgrupamentoDesenhoResultado:
         matrizes = list(
             (
                 await session.scalars(
@@ -80,17 +90,23 @@ class AgrupamentoDesenhoService:
             ),
             favorito=any(desenho.favorito for desenho in desenhos),
             eh_agrupamento=True,
+            desenhos_agrupados=desenhos,
         )
-        session.add(agrupamento)
-        await session.flush()
-        agrupamento.desenhos_agrupados = desenhos
 
         try:
+            session.add(agrupamento)
+            await session.flush()
+            resultado = AgrupamentoDesenhoResultado(
+                desenho_id=agrupamento.id,
+                nome=agrupamento.nome,
+                matriz_ids=tuple(sorted(matriz.id for matriz in matrizes)),
+                desenho_ids_originais=tuple(sorted(desenho.id for desenho in desenhos)),
+            )
             await session.commit()
         except Exception:
             await session.rollback()
             raise
-        return agrupamento
+        return resultado
 
     async def desagrupar(
         self,

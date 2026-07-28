@@ -31,6 +31,7 @@ class _Session:
         self.scalar_value = scalar_value
         self.added: list[object] = []
         self.deleted: list[object] = []
+        self.group_children_when_added: list[Desenho] | None = None
         self.committed = False
         self.rolled_back = False
 
@@ -42,6 +43,7 @@ class _Session:
 
     def add(self, value: object) -> None:
         if isinstance(value, Desenho) and value.id is None:
+            self.group_children_when_added = list(value.desenhos_agrupados)
             value.id = 99
         self.added.append(value)
 
@@ -107,12 +109,14 @@ async def test_group_preserves_original_designs_and_their_categories() -> None:
         ]
     )
 
-    agrupamento = await AgrupamentoDesenhoService().agrupar(
+    resultado = await AgrupamentoDesenhoService().agrupar(
         session,
         [10, 20],
         "Ursinha floral",
     )
 
+    agrupamento = session.added[0]
+    assert isinstance(agrupamento, Desenho)
     assert agrupamento.id == 99
     assert agrupamento.nome == "Ursinha floral"
     assert agrupamento.eh_agrupamento is True
@@ -126,7 +130,12 @@ async def test_group_preserves_original_designs_and_their_categories() -> None:
     assert segundo.agrupamento_pai is agrupamento
     assert matriz_10.desenho is primeiro
     assert matriz_15.desenho is segundo
+    assert session.group_children_when_added == [primeiro, segundo]
     assert session.committed is True
+    assert resultado.desenho_id == 99
+    assert resultado.nome == "Ursinha floral"
+    assert resultado.matriz_ids == (10, 20)
+    assert resultado.desenho_ids_originais == (1, 2)
 
 
 @pytest.mark.asyncio

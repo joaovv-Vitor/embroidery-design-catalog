@@ -271,23 +271,6 @@ async def categorizar_desenhos_em_lote(
     )
 
 
-def _agrupamento_response(desenho: Desenho) -> AgrupamentoDesenhoResponse:
-    matrizes = [
-        matriz
-        for desenho_original in desenho.desenhos_agrupados
-        for matriz in desenho_original.matrizes
-    ]
-    return AgrupamentoDesenhoResponse(
-        desenho_id=desenho.id,
-        nome=desenho.nome,
-        quantidade_variacoes=len(matrizes),
-        matriz_ids=sorted(matriz.id for matriz in matrizes),
-        desenho_ids_originais=sorted(
-            desenho_original.id for desenho_original in desenho.desenhos_agrupados
-        ),
-    )
-
-
 @router.post("/agrupar/preparar")
 async def preparar_agrupamento(
     dados: PrepararAgrupamentoRequest,
@@ -326,7 +309,7 @@ async def agrupar_matrizes(
     session: DbSession,
 ) -> AgrupamentoDesenhoResponse:
     try:
-        desenho = await AgrupamentoDesenhoService().agrupar(
+        resultado = await AgrupamentoDesenhoService().agrupar(
             session,
             dados.matriz_ids,
             dados.nome,
@@ -335,7 +318,13 @@ async def agrupar_matrizes(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     except AgrupamentoDesenhoInvalidoError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
-    return _agrupamento_response(desenho)
+    return AgrupamentoDesenhoResponse(
+        desenho_id=resultado.desenho_id,
+        nome=resultado.nome,
+        quantidade_variacoes=len(resultado.matriz_ids),
+        matriz_ids=list(resultado.matriz_ids),
+        desenho_ids_originais=list(resultado.desenho_ids_originais),
+    )
 
 
 @router.post("/{desenho_id}/desagrupar")

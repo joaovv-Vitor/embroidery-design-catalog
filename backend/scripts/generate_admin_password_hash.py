@@ -8,8 +8,8 @@ def main() -> None:
     confirmation = getpass("Confirme a senha: ")
     if password != confirmation:
         raise SystemExit("As senhas informadas não são iguais.")
-    if len(password) < 12:
-        raise SystemExit("A senha deve possuir pelo menos 12 caracteres.")
+    if len(password) < 6:
+        raise SystemExit("A senha deve possuir pelo menos 6 caracteres.")
 
     print(PasswordHash.recommended().hash(password))
 

@@ -39,6 +39,8 @@ Configure no Dokploy, sem adicionar valores reais ao repositório:
 ```env
 APP_NAME=Embroidery Design Catalog
 APP_ENV=production
+APP_VERSION=sha-do-commit-implantado
+REQUEST_DIAGNOSTICS_ENABLED=true
 DATABASE_URL=postgresql+asyncpg://usuario:senha@host:5432/catalogo_bordados
 S3_ENDPOINT_URL=https://minio.seudominio.com
 S3_ACCESS_KEY=trocar_por_chave
@@ -55,6 +57,11 @@ VITE_API_URL=https://api.seudominio.com/api/v1
 `CORS_ALLOWED_ORIGINS` recebe origens do site e, quando aplicável, do WebView
 desktop. `VITE_API_URL` é argumento de build: sua alteração exige reconstruir a
 imagem do frontend.
+
+Durante a investigação de latência, mantenha `REQUEST_DIAGNOSTICS_ENABLED=true`
+e consulte [Diagnóstico de desempenho](diagnostico-desempenho.md). Depois da
+investigação, a variável pode ser definida como `false` para reduzir o volume de
+logs.
 
 ## Sequência de publicação
 

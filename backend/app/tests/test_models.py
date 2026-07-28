@@ -38,6 +38,19 @@ def test_desenho_has_catalog_pagination_indexes() -> None:
     }.issubset(index_names)
 
 
+def test_desenho_has_reversible_group_relationship() -> None:
+    desenho = Base.metadata.tables["desenhos"]
+    index_names = {index.name for index in desenho.indexes}
+    constraint_names = {constraint.name for constraint in desenho.constraints}
+
+    assert {
+        foreign_key.target_fullname
+        for foreign_key in desenho.c.agrupamento_pai_id.foreign_keys
+    } == {"desenhos.id"}
+    assert "ix_desenhos_agrupamento_pai_id" in index_names
+    assert "ck_desenhos_agrupamento_sem_pai" in constraint_names
+
+
 def test_import_batch_has_origin_and_status_constraints() -> None:
     importacao = Base.metadata.tables["importacoes"]
     item = Base.metadata.tables["itens_importacao"]

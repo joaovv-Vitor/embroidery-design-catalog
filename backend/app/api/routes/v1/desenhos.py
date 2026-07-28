@@ -12,17 +12,25 @@ from app.core.config import get_settings
 from app.db.session import DbSession
 from app.models import Categoria, Desenho, Matriz
 from app.schemas.desenho import (
+    AgrupamentoDesenhoResponse,
+    AgruparMatrizesRequest,
     AtualizarDesenhoRequest,
     AtualizarFavoritoRequest,
     CategoriaDetalheResponse,
     CategorizarDesenhosLoteRequest,
     CategorizarDesenhosLoteResponse,
+    DesagruparDesenhoResponse,
     DesenhoDetalheResponse,
     DesenhoResumoResponse,
     FalhaCategorizacaoLoteResponse,
     MatrizVariacaoResponse,
 )
 from app.schemas.lixeira import ConfirmarRemocaoRequest, DesenhoLixeiraResponse
+from app.services.agrupamento_desenho import (
+    AgrupamentoDesenhoInvalidoError,
+    AgrupamentoDesenhoNaoEncontradoError,
+    AgrupamentoDesenhoService,
+)
 from app.services.remocao_desenho import RemocaoDesenhoService
 from app.services.storage import ObjectStorage
 
@@ -67,6 +75,15 @@ def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
 
 
 def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
+    matrizes_desenho = (
+        [
+            matriz
+            for desenho_original in getattr(desenho, "desenhos_agrupados", [])
+            for matriz in desenho_original.matrizes
+        ]
+        if getattr(desenho, "eh_agrupamento", False)
+        else desenho.matrizes
+    )
     matrizes = [
         MatrizVariacaoResponse(
             id=matriz.id,
@@ -80,7 +97,7 @@ def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
             caminho_relativo_origem=matriz.caminho_relativo_origem,
             download_url=f"/api/v1/matrizes/{matriz.id}/download",
         )
-        for matriz in sorted(desenho.matrizes, key=lambda matriz: matriz.id)
+        for matriz in sorted(matrizes_desenho, key=lambda matriz: matriz.id)
     ]
     return DesenhoDetalheResponse(
         **_resumo_desenho(desenho).model_dump(),
@@ -122,7 +139,11 @@ async def _obter_desenho_ativo(
     desenho_id: int,
     session: DbSession,
 ) -> Desenho:
-    query = select(Desenho).where(Desenho.id == desenho_id, Desenho.excluido_em.is_(None))
+    query = select(Desenho).where(
+        Desenho.id == desenho_id,
+        Desenho.excluido_em.is_(None),
+        Desenho.agrupamento_pai_id.is_(None),
+    )
     desenho = await session.scalar(query)
     if desenho is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Desenho não encontrado.")
@@ -131,7 +152,14 @@ async def _obter_desenho_ativo(
 
 @router.get("/lixeira")
 async def listar_lixeira(session: DbSession) -> list[DesenhoLixeiraResponse]:
-    query = select(Desenho).where(Desenho.excluido_em.is_not(None)).order_by(Desenho.excluido_em.desc())
+    query = (
+        select(Desenho)
+        .where(
+            Desenho.excluido_em.is_not(None),
+            Desenho.agrupamento_pai_id.is_(None),
+        )
+        .order_by(Desenho.excluido_em.desc())
+    )
     desenhos = (await session.execute(query)).scalars().all()
     return [_lixeira_desenho(desenho) for desenho in desenhos]
 
@@ -177,6 +205,7 @@ async def categorizar_desenhos_em_lote(
                 .where(
                     Desenho.id.in_(dados.desenho_ids),
                     Desenho.excluido_em.is_(None),
+                    Desenho.agrupamento_pai_id.is_(None),
                 )
                 .order_by(Desenho.id)
                 .with_for_update()
@@ -209,6 +238,61 @@ async def categorizar_desenhos_em_lote(
         atualizados=len(ids_atualizados),
         desenho_ids_atualizados=ids_atualizados,
         falhas=falhas,
+    )
+
+
+def _agrupamento_response(desenho: Desenho) -> AgrupamentoDesenhoResponse:
+    matrizes = [
+        matriz
+        for desenho_original in desenho.desenhos_agrupados
+        for matriz in desenho_original.matrizes
+    ]
+    return AgrupamentoDesenhoResponse(
+        desenho_id=desenho.id,
+        nome=desenho.nome,
+        quantidade_variacoes=len(matrizes),
+        matriz_ids=sorted(matriz.id for matriz in matrizes),
+        desenho_ids_originais=sorted(
+            desenho_original.id for desenho_original in desenho.desenhos_agrupados
+        ),
+    )
+
+
+@router.post("/agrupar", status_code=status.HTTP_201_CREATED)
+async def agrupar_matrizes(
+    dados: AgruparMatrizesRequest,
+    session: DbSession,
+) -> AgrupamentoDesenhoResponse:
+    try:
+        desenho = await AgrupamentoDesenhoService().agrupar(
+            session,
+            dados.matriz_ids,
+            dados.nome,
+        )
+    except AgrupamentoDesenhoNaoEncontradoError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except AgrupamentoDesenhoInvalidoError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return _agrupamento_response(desenho)
+
+
+@router.post("/{desenho_id}/desagrupar")
+async def desagrupar_matrizes(
+    desenho_id: Annotated[int, Path(ge=1)],
+    session: DbSession,
+) -> DesagruparDesenhoResponse:
+    try:
+        desenho_ids = await AgrupamentoDesenhoService().desagrupar(
+            session,
+            desenho_id,
+        )
+    except AgrupamentoDesenhoNaoEncontradoError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except AgrupamentoDesenhoInvalidoError as error:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return DesagruparDesenhoResponse(
+        desenho_id_removido=desenho_id,
+        desenho_ids_restaurados=desenho_ids,
     )
 
 
@@ -248,8 +332,15 @@ async def obter_desenho(
         .options(
             selectinload(Desenho.categoria),
             selectinload(Desenho.matrizes).selectinload(Matriz.origem_importacao),
+            selectinload(Desenho.desenhos_agrupados)
+            .selectinload(Desenho.matrizes)
+            .selectinload(Matriz.origem_importacao),
         )
-        .where(Desenho.id == desenho_id, Desenho.excluido_em.is_(None))
+        .where(
+            Desenho.id == desenho_id,
+            Desenho.excluido_em.is_(None),
+            Desenho.agrupamento_pai_id.is_(None),
+        )
     )
     desenho = await session.scalar(query)
     if desenho is None:
@@ -297,6 +388,11 @@ async def mover_desenho_para_lixeira(
     session: DbSession,
 ) -> DesenhoLixeiraResponse:
     desenho = await _obter_desenho_ativo(desenho_id, session)
+    if desenho.eh_agrupamento:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Desfaça o agrupamento antes de mover este desenho para a lixeira.",
+        )
     desenho.excluido_em = datetime.now(timezone.utc)
     await session.commit()
 

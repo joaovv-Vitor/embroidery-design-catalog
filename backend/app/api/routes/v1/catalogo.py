@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.db.session import DbSession
@@ -31,18 +31,41 @@ def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
 
 
 def _card_desenho(desenho: Desenho) -> DesenhoCardResponse:
+    matrizes = (
+        [
+            matriz
+            for desenho_original in getattr(desenho, "desenhos_agrupados", [])
+            for matriz in desenho_original.matrizes
+        ]
+        if getattr(desenho, "eh_agrupamento", False)
+        else list(getattr(desenho, "matrizes", []))
+    )
+    tamanhos = list(
+        dict.fromkeys(
+            matriz.rotulo_tamanho
+            for matriz in sorted(matrizes, key=lambda item: (item.largura_mm, item.altura_mm, item.id))
+            if matriz.rotulo_tamanho
+        )
+    )
     return DesenhoCardResponse(
         id=desenho.id,
         nome=desenho.nome,
         favorito=desenho.favorito,
         categoria=_categoria_detalhe(desenho),
         preview_url=f"/api/v1/desenhos/{desenho.id}/preview" if desenho.imagem_preview_chave else None,
+        agrupado=getattr(desenho, "eh_agrupamento", False),
+        quantidade_variacoes=len(matrizes) if matrizes else 1,
+        tamanhos_disponiveis=tamanhos,
     )
 
 
 def _filtro_busca(termo: str):
     termo_like = f"%{termo}%"
-    return or_(Desenho.nome.ilike(termo_like), Categoria.nome.ilike(termo_like))
+    return or_(
+        Desenho.nome.ilike(termo_like),
+        Categoria.nome.ilike(termo_like),
+        Desenho.desenhos_agrupados.any(Desenho.nome.ilike(termo_like)),
+    )
 
 
 def _ordenacao_catalogo(
@@ -109,14 +132,33 @@ async def pesquisar_desenhos(
         ),
     ] = CATALOG_DEFAULT_PAGE_SIZE,
 ) -> CatalogoDesenhosResponse:
-    filtros = [Desenho.excluido_em.is_(None)]
+    filtros = [
+        Desenho.excluido_em.is_(None),
+        Desenho.agrupamento_pai_id.is_(None),
+    ]
     termo = busca.strip() if busca else None
     if termo:
         filtros.append(_filtro_busca(termo))
     if sem_categoria:
-        filtros.append(Desenho.categoria_id.is_(None))
+        filtros.append(
+            or_(
+                and_(
+                    Desenho.eh_agrupamento.is_(False),
+                    Desenho.categoria_id.is_(None),
+                ),
+                and_(
+                    Desenho.eh_agrupamento.is_(True),
+                    Desenho.desenhos_agrupados.any(Desenho.categoria_id.is_(None)),
+                ),
+            )
+        )
     elif categoria_id is not None:
-        filtros.append(Desenho.categoria_id == categoria_id)
+        filtros.append(
+            or_(
+                Desenho.categoria_id == categoria_id,
+                Desenho.desenhos_agrupados.any(Desenho.categoria_id == categoria_id),
+            )
+        )
     if favorito is not None:
         filtros.append(Desenho.favorito.is_(favorito))
     elif somente_favoritos:
@@ -131,6 +173,8 @@ async def pesquisar_desenhos(
         .outerjoin(Desenho.categoria)
         .options(
             selectinload(Desenho.categoria),
+            selectinload(Desenho.matrizes),
+            selectinload(Desenho.desenhos_agrupados).selectinload(Desenho.matrizes),
         )
         .where(*filtros)
         .order_by(*ordenacao)

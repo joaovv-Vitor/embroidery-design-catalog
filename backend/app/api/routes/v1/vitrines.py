@@ -23,7 +23,8 @@ from app.schemas.vitrine import (
 from app.services.storage import ObjectStorage
 from app.services.vitrine import DesenhosVitrineNaoEncontradosError, VitrineService
 
-router = APIRouter(prefix="/vitrines", tags=["vitrines"])
+admin_router = APIRouter(prefix="/vitrines", tags=["vitrines"])
+public_router = APIRouter(prefix="/vitrines", tags=["vitrines públicas"])
 
 
 def _item_response(token: str, item: ItemVitrine) -> ItemVitrineResponse:
@@ -83,7 +84,7 @@ async def _obter_vitrine_valida(token: str, session: DbSession) -> Vitrine:
     return vitrine
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@admin_router.post("", status_code=status.HTTP_201_CREATED)
 async def criar_vitrine(dados: CriarVitrineRequest, session: DbSession) -> CriarVitrineResponse:
     try:
         vitrine = await VitrineService().criar(session, dados)
@@ -108,7 +109,7 @@ async def criar_vitrine(dados: CriarVitrineRequest, session: DbSession) -> Criar
     )
 
 
-@router.get("/{token}")
+@public_router.get("/{token}")
 async def obter_vitrine(
     token: Annotated[str, Path(min_length=20, max_length=64)],
     session: DbSession,
@@ -116,7 +117,7 @@ async def obter_vitrine(
     return _vitrine_publica_response(await _obter_vitrine_valida(token, session))
 
 
-@router.get("/{token}/compartilhar", response_class=HTMLResponse, include_in_schema=False)
+@public_router.get("/{token}/compartilhar", response_class=HTMLResponse, include_in_schema=False)
 async def compartilhar_vitrine(
     token: Annotated[str, Path(min_length=20, max_length=64)],
     session: DbSession,
@@ -188,7 +189,7 @@ def _obter_item_preview(vitrine: Vitrine, item_token: str) -> tuple[ItemVitrine,
     return item, item.preview_chave_snapshot
 
 
-@router.head("/{token}/itens/{item_token}/preview", include_in_schema=False)
+@public_router.head("/{token}/itens/{item_token}/preview", include_in_schema=False)
 async def verificar_preview_vitrine(
     token: Annotated[str, Path(min_length=20, max_length=64)],
     item_token: Annotated[str, Path(min_length=20, max_length=64)],
@@ -210,7 +211,7 @@ async def verificar_preview_vitrine(
     return Response(status_code=status.HTTP_200_OK, media_type=content_type or "image/png", headers=headers)
 
 
-@router.get("/{token}/itens/{item_token}/preview")
+@public_router.get("/{token}/itens/{item_token}/preview")
 async def visualizar_preview_vitrine(
     token: Annotated[str, Path(min_length=20, max_length=64)],
     item_token: Annotated[str, Path(min_length=20, max_length=64)],

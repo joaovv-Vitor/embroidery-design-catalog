@@ -113,5 +113,6 @@ Windows com um dispositivo apropriado conectado.
 
 - [Desenvolvimento](development.md)
 - [Deploy](deployment.md)
+- [Diagnóstico de desempenho](diagnostico-desempenho.md)
 - [Aplicativo desktop](desktop.md)
 - [Segurança](security.md)

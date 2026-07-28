@@ -12,6 +12,8 @@ class Settings(BaseSettings):
 
     app_name: str = "Embroidery Design Catalog"
     app_env: str = "development"
+    app_version: str = "unknown"
+    request_diagnostics_enabled: bool = True
     database_url: str = "postgresql+asyncpg://usuario:senha@localhost:5432/catalogo_bordados"
     s3_endpoint_url: str = "http://localhost:9000"
     s3_access_key: str = "trocar_por_chave"

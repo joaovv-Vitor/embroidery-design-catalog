@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes.router import api_router
 from app.core.config import get_settings
 from app.core.openapi import configure_binary_file_fields
+from app.core.request_diagnostics import RequestDiagnosticsMiddleware
 from app.db.session import engine
 
 settings = get_settings()
@@ -29,7 +30,16 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition"],
+    expose_headers=[
+        "Content-Disposition",
+        "Server-Timing",
+        "X-Process-Time",
+        "X-Request-ID",
+    ],
+)
+app.add_middleware(
+    RequestDiagnosticsMiddleware,
+    enabled=settings.request_diagnostics_enabled,
 )
 app.include_router(api_router)
 configure_binary_file_fields(app)
@@ -37,4 +47,8 @@ configure_binary_file_fields(app)
 
 @app.get("/health", tags=["health"])
 async def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "environment": settings.app_env,
+        "version": settings.app_version,
+    }

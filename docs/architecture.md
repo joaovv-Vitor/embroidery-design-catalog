@@ -20,6 +20,7 @@ flowchart LR
 
 O diretório `backend/` é responsável por:
 
+- autenticar a administradora e controlar sessões revogáveis;
 - validar e processar matrizes `.PES`;
 - gerar previews e persistir metadados;
 - controlar catálogo, categorias, favoritos, lixeira e vitrines;
@@ -39,7 +40,8 @@ Windows.
 
 O diretório `app/` contém uma interface Vue empacotada pelo Tauri. A camada Rust
 expõe somente operações nativas necessárias para selecionar uma pasta autorizada,
-ler seus arquivos `.PES` e escrever em uma unidade removível escolhida.
+ler seus arquivos `.PES`, escrever em uma unidade removível escolhida e guardar
+o token administrativo no cofre nativo do sistema operacional.
 
 O Tauri não acessa PostgreSQL ou MinIO diretamente: toda regra de catálogo passa
 pela API.
@@ -75,6 +77,7 @@ configurações de Docker/Nginx ou variáveis de ambiente diretamente.
 | US14 — Gerenciar vitrines | Sim | Sim | Administração compartilhada. |
 | US15 — Enviar para máquina | Não | Sim | Somente unidade removível Windows. |
 | US16 — Carregamento progressivo | Sim | Sim | Paginação, lazy loading e cache. |
+| US22 — Autenticação administrativa | Sim | Sim | Cookie HttpOnly na web e token no cofre nativo do desktop. |
 
 ## Dependências permitidas
 

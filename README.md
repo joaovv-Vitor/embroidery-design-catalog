@@ -18,6 +18,7 @@ O projeto oferece duas experiências que consomem a mesma API:
 - backup do arquivo original no MinIO e download com o nome preservado;
 - edição de metadados, lixeira com restauração e exclusão permanente;
 - vitrines temporárias compartilháveis por link e WhatsApp;
+- login administrativo, com sessão persistente protegida no aplicativo desktop;
 - seleção recursiva de pastas e envio para máquina no aplicativo Windows.
 
 Consulte [Funcionalidades](docs/features.md) para conhecer o escopo e as
@@ -61,6 +62,7 @@ O passo a passo completo, incluindo variáveis de ambiente e migrations, está e
 - API: `http://localhost:8000`;
 - Swagger: `http://localhost:8000/docs`;
 - saúde: `http://localhost:8000/health`.
+- prontidão do banco e migrations: `http://localhost:8000/ready`.
 
 ## Status
 

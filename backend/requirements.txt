@@ -8,6 +8,7 @@ python-multipart
 boto3
 pyembroidery
 pillow
+pwdlib[argon2]
 pytest
 pytest-asyncio
 ruff

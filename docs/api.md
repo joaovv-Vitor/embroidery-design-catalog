@@ -6,6 +6,7 @@ local:
 - Swagger UI: `http://localhost:8000/docs`;
 - esquema OpenAPI: `http://localhost:8000/openapi.json`;
 - health check: `GET http://localhost:8000/health`.
+- readiness do banco: `GET http://localhost:8000/ready`.
 
 Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 
@@ -13,6 +14,7 @@ Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 
 | Grupo | Rotas principais | Responsabilidade |
 |---|---|---|
+| Autenticação | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me`, `POST /auth/logout` | Login, renovação, consulta e revogação da sessão administrativa. |
 | Catálogo | `GET /catalogo/desenhos` | Pesquisa, filtros, ordenação e paginação. |
 | Categorias | `GET/POST /categorias`, `GET/PATCH/DELETE /categorias/{id}` | Gerenciamento das categorias. |
 | Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria e envio à lixeira. |
@@ -138,9 +140,25 @@ metadados Open Graph e redirecionamento para o site. `API_PUBLIC_URL` e
 
 ## Autenticação
 
-Não há autenticação implementada. As rotas administrativas foram concebidas para
-um ambiente privado de uma única usuária. CORS não é autenticação; restrinja a
-exposição da API por rede, proxy ou outra camada apropriada ao ambiente.
+Todas as rotas administrativas exigem uma sessão válida. A web usa cookie
+`HttpOnly`; o desktop recebe um token Bearer somente quando solicita sessão
+persistente. O backend armazena apenas o SHA-256 do token e permite renovação e
+revogação.
+
+As rotas públicas de vitrine permanecem acessíveis por seu token próprio. CORS
+continua não sendo autenticação e deve autorizar somente as interfaces conhecidas.
+
+Em ambientes diferentes de `development` e `test`, o backend não aceita iniciar
+sem `ADMIN_PASSWORD_HASH`. Gere o hash Argon2 com:
+
+```bash
+cd backend
+python scripts/generate_admin_password_hash.py
+```
+
+`GET /health` verifica somente o processo. `GET /ready` também consulta o
+PostgreSQL e retorna `503` enquanto o banco estiver indisponível ou a revisão do
+Alembic não corresponder ao `head` do código.
 
 ## Documentação relacionada
 

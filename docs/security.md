@@ -2,13 +2,25 @@
 
 ## Estado atual
 
-O sistema foi desenvolvido para uma única usuária em ambiente privado e não
-implementa login ou autorização. As rotas administrativas não devem ser tratadas
-como uma API pública irrestrita.
+O sistema foi desenvolvido para uma única administradora. Todas as rotas de
+catálogo, importação, categorias, desenhos, matrizes e gestão de vitrines exigem
+uma sessão válida. Apenas health/readiness e leitura de vitrines temporárias são
+públicos.
 
 CORS controla quais páginas podem ler respostas no navegador, mas não impede
 chamadas feitas por outros clientes HTTP. Use isolamento de rede, proxy, firewall
-ou outra camada compatível com o ambiente para proteger a administração.
+e limitação de tentativas no proxy como camadas adicionais.
+
+## Credencial e sessões administrativas
+
+- `ADMIN_PASSWORD_HASH` contém um hash Argon2, nunca a senha em texto puro;
+- ambientes de homologação e produção recusam configuração sem esse hash;
+- tokens de sessão são aleatórios e somente seu SHA-256 é armazenado no banco;
+- sessões normais expiram em horas; sessões persistentes têm prazo configurável;
+- renovar uma sessão Bearer invalida imediatamente o token anterior;
+- logout e expiração impedem novo uso do token;
+- cookies administrativos são `HttpOnly`, `SameSite=Lax` e `Secure` fora do
+  desenvolvimento.
 
 ## Segredos e variáveis
 
@@ -58,6 +70,10 @@ compartilhamento: quem possui o link pode visualizar a vitrine enquanto válida.
 
 O site não recebe permissões nativas. No desktop:
 
+- somente o token opaco da sessão é salvo no Credential Manager do Windows ou
+  Secret Service do Linux; usuário e senha não são persistidos;
+- previews administrativos são obtidos pelo cliente HTTP autenticado e o Bearer
+  só pode ser enviado ao domínio da API configurada;
 - o seletor é aberto por ação explícita da usuária;
 - caminhos absolutos permanecem na camada Rust;
 - links simbólicos não são seguidos na varredura;

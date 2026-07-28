@@ -34,6 +34,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+python scripts/generate_admin_password_hash.py
 alembic upgrade head
 fastapi dev
 ```
@@ -46,6 +47,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
+python scripts/generate_admin_password_hash.py
 alembic upgrade head
 fastapi dev
 ```
@@ -75,10 +77,23 @@ seu ambiente. O arquivo `.env` é ignorado pelo Git.
 | `API_PUBLIC_URL` | URL pública usada na criação de links de vitrine. |
 | `FRONTEND_PUBLIC_URL` | URL pública usada para abrir a vitrine no site. |
 | `TRASH_RETENTION_DAYS` | Prazo de recuperação da lixeira. |
+| `ADMIN_USERNAME` | Usuário administrativo único. |
+| `ADMIN_PASSWORD_HASH` | Hash Argon2 gerado pelo script; nunca use a senha pura. |
+| `ADMIN_SESSION_TTL_HOURS` | Validade da sessão comum. |
+| `ADMIN_PERSISTENT_SESSION_TTL_DAYS` | Validade renovável da sessão do desktop. |
 | `CORS_ALLOWED_ORIGINS` | Lista JSON de origens autorizadas pelo navegador. |
 
 O limite de upload atual é de 50 MiB por arquivo e está definido na configuração
 do backend, não no `.env.example`.
+
+Copie para o `.env` o resultado de:
+
+```bash
+python scripts/generate_admin_password_hash.py
+```
+
+A senha digitada não é gravada. Trocar o hash altera a senha dos próximos logins,
+mas não revoga sessões já emitidas.
 
 ### Testar PostgreSQL e MinIO
 
@@ -132,7 +147,12 @@ Com `DATABASE_URL` configurada e o diretório atual em `backend/`:
 
 ```bash
 alembic upgrade head
+alembic current
 ```
+
+O resultado de `alembic current` deve terminar em `(head)`. A API mantém
+`GET /health` como liveness do processo e expõe `GET /ready` para confirmar
+conexão com o PostgreSQL e ausência de migrations pendentes.
 
 Ao criar uma nova migration, revise o arquivo gerado antes de aplicá-lo. Não use
 credenciais de produção no ambiente de desenvolvimento.

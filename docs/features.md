@@ -56,6 +56,8 @@ Este documento registra somente comportamentos presentes no código atual.
 
 ### Aplicativo Windows
 
+- login administrativo com sessão persistente no dispositivo;
+- token opaco salvo no cofre nativo do sistema, sem armazenar a senha;
 - seletor nativo de pasta iniciado pela usuária;
 - varredura recursiva de extensões `.pes` sem diferenciar maiúsculas;
 - caminhos absolutos mantidos na camada Rust e não enviados ao catálogo;
@@ -67,7 +69,6 @@ Este documento registra somente comportamentos presentes no código atual.
 
 ## Limitações conhecidas
 
-- não há autenticação; o ambiente administrativo deve permanecer privado;
 - web e desktop exigem conexão com o backend;
 - somente o formato `.PES` é processado e enviado à máquina;
 - o navegador não faz varredura nativa irrestrita de pastas;

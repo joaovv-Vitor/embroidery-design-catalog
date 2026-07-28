@@ -40,3 +40,45 @@ async def test_health_check(caplog: pytest.LogCaptureFixture) -> None:
     assert events[1]["request_id"] == request_id
     assert events[1]["status"] == 200
     assert events[1]["cf_ray"] == "test-ray"
+
+
+@pytest.mark.asyncio
+async def test_readiness_requires_the_latest_database_migration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def database_ready(_engine: object) -> bool:
+        return False
+
+    monkeypatch.setattr(
+        "app.main.database_schema_is_current",
+        database_ready,
+    )
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/ready")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Banco indisponível ou com migrations pendentes."}
+
+
+@pytest.mark.asyncio
+async def test_readiness_succeeds_with_the_latest_database_migration(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def database_ready(_engine: object) -> bool:
+        return True
+
+    monkeypatch.setattr(
+        "app.main.database_schema_is_current",
+        database_ready,
+    )
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "environment": settings.app_env,
+        "version": settings.app_version,
+    }

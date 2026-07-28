@@ -2,17 +2,24 @@
 import {
   GalleryHorizontalEnd,
   LibraryBig,
+  LogOut,
   Menu,
   Scissors,
   ShieldCheck,
   Shapes,
   Trash2,
   Upload,
+  UserRound,
   X,
 } from 'lucide-vue-next'
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+
+import { authStore } from '@catalogo-runtime/services/authStore'
 
 const open = ref(false)
+const loggingOut = ref(false)
+const router = useRouter()
 const items = [
   ['/', 'Catálogo', LibraryBig],
   ['/importar', 'Importar matrizes', Upload],
@@ -20,6 +27,20 @@ const items = [
   ['/vitrines', 'Vitrines compartilhadas', GalleryHorizontalEnd],
   ['/lixeira', 'Lixeira', Trash2],
 ] as const
+
+async function logout(): Promise<void> {
+  if (loggingOut.value) return
+
+  loggingOut.value = true
+  try {
+    await authStore.logout()
+  } catch {
+    // A sessão local já foi removida mesmo que a API esteja indisponível.
+  } finally {
+    loggingOut.value = false
+    await router.replace('/login')
+  }
+}
 </script>
 
 <template>
@@ -56,7 +77,24 @@ const items = [
         {{ label }}
       </router-link>
     </nav>
-    <div class="mt-auto flex items-center gap-3 rounded-xl border border-line p-3 text-xs text-muted">
+    <div class="mt-auto mb-3 rounded-xl border border-line bg-white/60 p-3">
+      <div class="mb-3 flex items-center gap-3 text-sm text-ink">
+        <UserRound :size="20" class="shrink-0 text-purple" />
+        <span class="min-w-0 truncate">
+          {{ authStore.session.value?.username ?? 'Administradora' }}
+        </span>
+      </div>
+      <button
+        class="flex w-full items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-muted transition hover:bg-white hover:text-purple disabled:opacity-60"
+        type="button"
+        :disabled="loggingOut"
+        @click="logout"
+      >
+        <LogOut :size="16" />
+        {{ loggingOut ? 'Saindo…' : 'Sair' }}
+      </button>
+    </div>
+    <div class="flex items-center gap-3 rounded-xl border border-line p-3 text-xs text-muted">
       <ShieldCheck :size="22" class="shrink-0 text-sage" />
       Acervo protegido por backup
     </div>

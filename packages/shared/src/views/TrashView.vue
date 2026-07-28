@@ -4,9 +4,9 @@ import { AlertCircle, Clock3, ImageOff, RefreshCw, RotateCcw, Trash2 } from 'luc
 
 import type { DesenhoLixeira } from '@catalogo-bordados/shared'
 import { apiErrorMessage } from '@catalogo-bordados/shared'
-import { apiAssetUrl } from '@catalogo-runtime/services/api'
 import { catalogService } from '@catalogo-runtime/services/catalogService'
 
+import ApiImage from '../components/ui/ApiImage.vue'
 import RemovalConfirmModal from '../components/catalog/RemovalConfirmModal.vue'
 import LoadingSpinner from '../components/ui/LoadingSpinner.vue'
 
@@ -120,9 +120,9 @@ onMounted(loadTrash)
       >
         <div class="flex min-w-0 items-center gap-4">
           <div class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cream p-2">
-            <img
+            <ApiImage
               v-if="item.preview_url"
-              :src="apiAssetUrl(item.preview_url)!"
+              :path="item.preview_url"
               :alt="`Preview de ${item.nome}`"
               class="h-full w-full object-contain opacity-80 grayscale-[20%]"
             />

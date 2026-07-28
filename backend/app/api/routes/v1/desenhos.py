@@ -24,6 +24,7 @@ from app.schemas.desenho import (
     DesenhoResumoResponse,
     FalhaCategorizacaoLoteResponse,
     MatrizVariacaoResponse,
+    PrepararAgrupamentoRequest,
 )
 from app.schemas.lixeira import ConfirmarRemocaoRequest, DesenhoLixeiraResponse
 from app.services.agrupamento_desenho import (
@@ -87,6 +88,7 @@ def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
     matrizes = [
         MatrizVariacaoResponse(
             id=matriz.id,
+            nome_arquivo=matriz.arquivo_backup.nome_original,
             formato=matriz.formato,
             rotulo_tamanho=matriz.rotulo_tamanho,
             largura_mm=float(matriz.largura_mm),
@@ -104,6 +106,15 @@ def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
         descricao=desenho.descricao,
         categoria=_categoria_detalhe(desenho),
         preview_url=f"/api/v1/desenhos/{desenho.id}/preview" if desenho.imagem_preview_chave else None,
+        agrupado=getattr(desenho, "eh_agrupamento", False),
+        quantidade_variacoes=len(matrizes),
+        tamanhos_disponiveis=list(
+            dict.fromkeys(
+                matriz.rotulo_tamanho
+                for matriz in matrizes_desenho
+                if matriz.rotulo_tamanho
+            )
+        ),
         matrizes=matrizes,
     )
 
@@ -258,6 +269,38 @@ def _agrupamento_response(desenho: Desenho) -> AgrupamentoDesenhoResponse:
     )
 
 
+@router.post("/agrupar/preparar")
+async def preparar_agrupamento(
+    dados: PrepararAgrupamentoRequest,
+    session: DbSession,
+) -> list[DesenhoDetalheResponse]:
+    desenhos = list(
+        (
+            await session.scalars(
+                select(Desenho)
+                .options(
+                    selectinload(Desenho.categoria),
+                    selectinload(Desenho.matrizes).selectinload(Matriz.origem_importacao),
+                    selectinload(Desenho.matrizes).selectinload(Matriz.arquivo_backup),
+                )
+                .where(
+                    Desenho.id.in_(dados.desenho_ids),
+                    Desenho.excluido_em.is_(None),
+                    Desenho.agrupamento_pai_id.is_(None),
+                    Desenho.eh_agrupamento.is_(False),
+                )
+            )
+        ).all()
+    )
+    desenhos_por_id = {desenho.id: desenho for desenho in desenhos}
+    if set(desenhos_por_id) != set(dados.desenho_ids):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Um ou mais desenhos não podem participar deste agrupamento.",
+        )
+    return [_detalhe_desenho(desenhos_por_id[desenho_id]) for desenho_id in dados.desenho_ids]
+
+
 @router.post("/agrupar", status_code=status.HTTP_201_CREATED)
 async def agrupar_matrizes(
     dados: AgruparMatrizesRequest,
@@ -332,9 +375,13 @@ async def obter_desenho(
         .options(
             selectinload(Desenho.categoria),
             selectinload(Desenho.matrizes).selectinload(Matriz.origem_importacao),
+            selectinload(Desenho.matrizes).selectinload(Matriz.arquivo_backup),
             selectinload(Desenho.desenhos_agrupados)
             .selectinload(Desenho.matrizes)
             .selectinload(Matriz.origem_importacao),
+            selectinload(Desenho.desenhos_agrupados)
+            .selectinload(Desenho.matrizes)
+            .selectinload(Matriz.arquivo_backup),
         )
         .where(
             Desenho.id == desenho_id,

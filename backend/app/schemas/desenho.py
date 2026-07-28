@@ -53,6 +53,7 @@ class CatalogoDesenhosResponse(BaseModel):
 
 class MatrizVariacaoResponse(BaseModel):
     id: int
+    nome_arquivo: str
     formato: str
     rotulo_tamanho: str | None
     largura_mm: float
@@ -127,6 +128,19 @@ class AgruparMatrizesRequest(BaseModel):
         if not nome:
             raise ValueError("Informe o nome do desenho agrupado.")
         return nome
+
+
+class PrepararAgrupamentoRequest(BaseModel):
+    desenho_ids: list[int] = Field(min_length=2, max_length=100)
+
+    @field_validator("desenho_ids")
+    @classmethod
+    def validar_desenho_ids(cls, desenho_ids: list[int]) -> list[int]:
+        if any(desenho_id < 1 for desenho_id in desenho_ids):
+            raise ValueError("Os IDs dos desenhos devem ser maiores que zero.")
+        if len(desenho_ids) != len(set(desenho_ids)):
+            raise ValueError("Cada desenho deve aparecer somente uma vez.")
+        return desenho_ids
 
 
 class AgrupamentoDesenhoResponse(BaseModel):

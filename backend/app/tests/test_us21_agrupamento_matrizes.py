@@ -80,6 +80,7 @@ def _matriz(
 def test_group_routes_are_documented() -> None:
     paths = app.openapi()["paths"]
 
+    assert "post" in paths["/api/v1/desenhos/agrupar/preparar"]
     assert "post" in paths["/api/v1/desenhos/agrupar"]
     assert "post" in paths["/api/v1/desenhos/{desenho_id}/desagrupar"]
 
@@ -190,6 +191,6 @@ def test_group_card_exposes_variation_count_and_sizes() -> None:
     assert card.agrupado is True
     assert card.quantidade_variacoes == 2
     assert card.tamanhos_disponiveis == [
-        "100 x 100 mm",
-        "150 x 150 mm",
+        "10 cm",
+        "15 cm",
     ]

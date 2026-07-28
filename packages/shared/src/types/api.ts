@@ -1,11 +1,31 @@
 export interface CategoriaDetalhe { id:number; nome:string; cor:string|null; icone:string|null }
 export interface Categoria extends CategoriaDetalhe { criado_em:string }
-export interface DesenhoCard { id:number; nome:string; favorito:boolean; categoria:CategoriaDetalhe|null; preview_url:string|null }
+export interface DesenhoCard {
+  id:number
+  nome:string
+  favorito:boolean
+  categoria:CategoriaDetalhe|null
+  preview_url:string|null
+  agrupado:boolean
+  quantidade_variacoes:number
+  tamanhos_disponiveis:string[]
+}
 export interface CatalogoResponse { itens:DesenhoCard[]; total:number; pagina:number; por_pagina:number; total_paginas:number; tem_mais:boolean }
-export interface MatrizVariacao { id:number; formato:string; rotulo_tamanho:string|null; largura_mm:number; altura_mm:number; quantidade_cores:number; quantidade_pontos:number; origem_identificacao:string|null; caminho_relativo_origem:string|null; download_url:string }
+export interface MatrizVariacao { id:number; nome_arquivo:string; formato:string; rotulo_tamanho:string|null; largura_mm:number; altura_mm:number; quantidade_cores:number; quantidade_pontos:number; origem_identificacao:string|null; caminho_relativo_origem:string|null; download_url:string }
 export interface MatrizAtualizada { id:number; origem_importacao_id:number|null; identificacao_origem:string|null; caminho_relativo_origem:string|null }
 export interface DesenhoDetalhe extends DesenhoCard { categoria_id:number|null; descricao:string|null; matrizes:MatrizVariacao[] }
 export interface DesenhoResumo { id:number; nome:string; categoria_id:number|null; favorito:boolean }
+export interface AgrupamentoDesenho {
+  desenho_id:number
+  nome:string
+  quantidade_variacoes:number
+  matriz_ids:number[]
+  desenho_ids_originais:number[]
+}
+export interface DesagrupamentoDesenho {
+  desenho_id_removido:number
+  desenho_ids_restaurados:number[]
+}
 export interface FalhaCategorizacaoLote { desenho_id:number; motivo:string }
 export interface CategorizacaoLote {
   categoria_id:number

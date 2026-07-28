@@ -17,6 +17,7 @@ def test_drawing_detail_includes_variation_and_origin_metadata() -> None:
     origem = SimpleNamespace(identificacao="Pendrive Azul")
     matriz = SimpleNamespace(
         id=3,
+        arquivo_backup=SimpleNamespace(nome_original="zebra-13cm.pes"),
         formato="PES",
         rotulo_tamanho="13 cm",
         largura_mm=Decimal("130.00"),
@@ -43,4 +44,5 @@ def test_drawing_detail_includes_variation_and_origin_metadata() -> None:
     assert response.preview_url == "/api/v1/desenhos/1/preview"
     assert response.categoria.nome == "Animais"
     assert response.matrizes[0].origem_identificacao == "Pendrive Azul"
+    assert response.matrizes[0].nome_arquivo == "zebra-13cm.pes"
     assert response.matrizes[0].download_url == "/api/v1/matrizes/3/download"

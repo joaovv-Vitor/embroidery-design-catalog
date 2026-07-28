@@ -5,10 +5,11 @@ import { createCatalogService } from './catalogService'
 
 function createApiMock() {
   const get = vi.fn().mockResolvedValue({ data: [] })
+  const post = vi.fn().mockResolvedValue({ data: {} })
   const patch = vi.fn().mockResolvedValue({ data: {} })
-  const api = { get, patch } as unknown as AxiosInstance
+  const api = { get, post, patch } as unknown as AxiosInstance
 
-  return { api, get, patch }
+  return { api, get, post, patch }
 }
 
 describe('catalog service', () => {
@@ -52,6 +53,29 @@ describe('catalog service', () => {
     expect(patch).toHaveBeenCalledWith('/desenhos/categoria-em-lote', {
       desenho_ids: [4, 8, 15],
       categoria_id: 5,
+    })
+  })
+
+  it('sends selected matrices and the group name to the grouping endpoint', async () => {
+    const { api, post } = createApiMock()
+    const service = createCatalogService(api)
+
+    await service.groupMatrices([4, 8, 15], 'Ursinha floral')
+
+    expect(post).toHaveBeenCalledWith('/desenhos/agrupar', {
+      matriz_ids: [4, 8, 15],
+      nome: 'Ursinha floral',
+    })
+  })
+
+  it('loads grouping details in a single request', async () => {
+    const { api, post } = createApiMock()
+    const service = createCatalogService(api)
+
+    await service.prepareGrouping([4, 8, 15])
+
+    expect(post).toHaveBeenCalledWith('/desenhos/agrupar/preparar', {
+      desenho_ids: [4, 8, 15],
     })
   })
 })

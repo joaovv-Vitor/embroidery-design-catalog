@@ -19,6 +19,17 @@ from app.schemas.desenho import (
 router = APIRouter(prefix="/catalogo", tags=["catálogo"])
 
 
+def _numero_cm(valor_mm: object) -> str:
+    valor_cm = float(valor_mm) / 10
+    return f"{valor_cm:.1f}".rstrip("0").rstrip(".")
+
+
+def _rotulo_tamanho(matriz: object) -> str:
+    largura = _numero_cm(matriz.largura_mm)
+    altura = _numero_cm(matriz.altura_mm)
+    return f"{largura} cm" if largura == altura else f"{largura} × {altura} cm"
+
+
 def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
     if desenho.categoria is None:
         return None
@@ -42,9 +53,8 @@ def _card_desenho(desenho: Desenho) -> DesenhoCardResponse:
     )
     tamanhos = list(
         dict.fromkeys(
-            matriz.rotulo_tamanho
+            _rotulo_tamanho(matriz)
             for matriz in sorted(matrizes, key=lambda item: (item.largura_mm, item.altura_mm, item.id))
-            if matriz.rotulo_tamanho
         )
     )
     return DesenhoCardResponse(

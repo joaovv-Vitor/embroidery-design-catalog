@@ -1,6 +1,7 @@
 import axios, { type AxiosInstance } from 'axios'
 
 import type {
+  AgrupamentoDesenho,
   CatalogoResponse,
   CategorizacaoLote,
   Categoria,
@@ -70,6 +71,21 @@ export function createCatalogService(api: AxiosInstance) {
         await api.patch<CategorizacaoLote>('/desenhos/categoria-em-lote', {
           desenho_ids: desenhoIds,
           categoria_id: categoriaId,
+        })
+      ).data
+    },
+    async groupMatrices(matrixIds: number[], name: string): Promise<AgrupamentoDesenho> {
+      return (
+        await api.post<AgrupamentoDesenho>('/desenhos/agrupar', {
+          matriz_ids: matrixIds,
+          nome: name,
+        })
+      ).data
+    },
+    async prepareGrouping(designIds: number[]): Promise<DesenhoDetalhe[]> {
+      return (
+        await api.post<DesenhoDetalhe[]>('/desenhos/agrupar/preparar', {
+          desenho_ids: designIds,
         })
       ).data
     },

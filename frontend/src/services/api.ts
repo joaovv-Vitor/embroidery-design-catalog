@@ -13,7 +13,11 @@ function resolveApiBaseUrl(): string {
   return new URL('/api/v1', window.location.origin).toString()
 }
 
-export const api = axios.create({ baseURL: resolveApiBaseUrl(), timeout: 30000 })
+export const api = axios.create({
+  baseURL: resolveApiBaseUrl(),
+  timeout: 30000,
+  withCredentials: true,
+})
 
 export function apiAssetUrl(path: string | null): string | null {
   if (!path) return null

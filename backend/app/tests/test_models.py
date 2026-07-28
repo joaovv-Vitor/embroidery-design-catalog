@@ -12,6 +12,7 @@ def test_catalog_schema_is_registered() -> None:
         "itens_vitrine",
         "matrizes",
         "origens_importacao",
+        "sessoes_admin",
         "vitrines",
     }
 
@@ -51,3 +52,19 @@ def test_import_batch_has_origin_and_status_constraints() -> None:
     assert "ck_itens_importacao_status" in {
         constraint.name for constraint in item.constraints
     }
+
+
+def test_admin_session_protects_token_and_expiration_queries() -> None:
+    sessao = Base.metadata.tables["sessoes_admin"]
+    index_names = {index.name for index in sessao.indexes}
+    constraint_names = {constraint.name for constraint in sessao.constraints}
+
+    assert sessao.c.token_hash.unique is True
+    assert {
+        "ix_sessoes_admin_expira_em",
+        "ix_sessoes_admin_revogado_em_expira_em",
+    }.issubset(index_names)
+    assert {
+        "ck_sessoes_admin_token_hash_sha256",
+        "ck_sessoes_admin_expiracao",
+    }.issubset(constraint_names)

@@ -86,10 +86,13 @@ const shareFeedback = ref('')
 const page = ref(1)
 const hasMore = ref(false)
 const loadMoreSentinel = ref<HTMLElement | null>(null)
+const selectionEntryButton = ref<HTMLElement | null>(null)
+const showFloatingSelectionButton = ref(false)
 
 let searchTimer: number | undefined
 let feedbackTimer: number | undefined
 let loadMoreObserver: IntersectionObserver | null = null
+let selectionEntryObserver: IntersectionObserver | null = null
 let groupPreparationId = 0
 const catalogRequestGuard = createLatestRequestGuard()
 
@@ -197,6 +200,13 @@ function syncLoadMoreObserver(): void {
   ) return
 
   loadMoreObserver.observe(loadMoreSentinel.value)
+}
+
+function syncSelectionEntryObserver(): void {
+  selectionEntryObserver?.disconnect()
+  if (selectionEntryButton.value) {
+    selectionEntryObserver?.observe(selectionEntryButton.value)
+  }
 }
 
 async function loadCategories(): Promise<void> {
@@ -653,6 +663,7 @@ async function handleEditSaved(): Promise<void> {
 watch(query, scheduleSearch)
 watch([favoritesOnly, selectedCategory, uncategorizedOnly], loadCatalog)
 watch(loadMoreSentinel, syncLoadMoreObserver)
+watch(selectionEntryButton, syncSelectionEntryObserver)
 watch([hasMore, loading, loadingMore], async () => {
   await nextTick()
   syncLoadMoreObserver()
@@ -668,6 +679,13 @@ onMounted(() => {
       },
       { rootMargin: LOAD_MORE_ROOT_MARGIN },
     )
+    selectionEntryObserver = new IntersectionObserver(
+      ([entry]) => {
+        showFloatingSelectionButton.value = Boolean(entry && !entry.isIntersecting)
+      },
+      { threshold: 0 },
+    )
+    syncSelectionEntryObserver()
   }
 
   loadCatalog()
@@ -679,11 +697,16 @@ onBeforeUnmount(() => {
   window.clearTimeout(searchTimer)
   window.clearTimeout(feedbackTimer)
   loadMoreObserver?.disconnect()
+  selectionEntryObserver?.disconnect()
 })
 </script>
 
 <template>
-  <section class="mx-auto max-w-[1500px]" :aria-busy="loading">
+  <section
+    class="mx-auto max-w-[1500px]"
+    :class="selectionMode ? 'pb-[22rem] sm:pb-52 lg:pb-28' : ''"
+    :aria-busy="loading"
+  >
     <header class="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
       <div>
         <h1 class="font-serif text-4xl text-purple md:text-5xl">Seu catálogo de bordados</h1>
@@ -692,6 +715,7 @@ onBeforeUnmount(() => {
       <div class="flex flex-wrap gap-3 self-start">
         <button
           v-if="!selectionMode"
+          ref="selectionEntryButton"
           class="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 py-3 font-semibold text-purple shadow-sm transition hover:bg-cream"
           @click="startSelection"
         >
@@ -913,16 +937,28 @@ onBeforeUnmount(() => {
 
   <div
     v-if="favoriteFeedback"
-    class="fixed bottom-5 right-5 z-[80] max-w-sm rounded-xl bg-purple px-4 py-3 text-sm font-medium text-white shadow-soft"
+    class="fixed right-5 z-[80] max-w-sm rounded-xl bg-purple px-4 py-3 text-sm font-medium text-white shadow-soft"
+    :class="showFloatingSelectionButton && !selectionMode ? 'bottom-24' : 'bottom-5'"
     role="status"
     aria-live="polite"
   >
     {{ favoriteFeedback }}
   </div>
 
+  <button
+    v-if="!selectionMode && showFloatingSelectionButton && visibleItems.length"
+    type="button"
+    class="fixed bottom-5 right-5 z-40 inline-flex items-center justify-center gap-2 rounded-full bg-purple px-5 py-3 font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 hover:bg-purple/90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-purple/25"
+    aria-label="Iniciar seleção de matrizes"
+    @click="startSelection"
+  >
+    <ListChecks :size="20" />
+    Selecionar matrizes
+  </button>
+
   <div
     v-if="selectionMode"
-    class="fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-2xl md:left-[16rem] md:right-6 lg:flex-row lg:items-center lg:px-6"
+    class="fixed bottom-4 left-4 right-4 z-50 flex max-h-[calc(100vh-2rem)] flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-white p-4 shadow-2xl md:left-[16rem] md:right-6 lg:flex-row lg:items-center lg:overflow-visible lg:px-6"
   >
     <div class="shrink-0" aria-live="polite">
       <strong class="text-purple">{{ selectedDesigns.length }}</strong>

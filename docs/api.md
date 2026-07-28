@@ -19,7 +19,7 @@ Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 | Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria/tags e envio à lixeira. |
 | Favoritos | `PATCH /desenhos/{id}/favorito` | Favoritar ou desfavoritar. |
 | Lixeira | `GET /desenhos/lixeira`, `POST /desenhos/{id}/restaurar`, `DELETE /desenhos/{id}/permanente` | Recuperação e exclusão definitiva. |
-| Importações | `POST /importacoes/arquivo`, `POST /importacoes/lote`, `GET /importacoes/{id}` | Importação e relatório. |
+| Importações | `POST /importacoes/lotes`, `POST /importacoes/lotes/{id}/itens/{item_id}/arquivo`, `GET /importacoes/{id}` | Lotes retomáveis, arquivos e progresso. |
 | Matrizes | `GET /matrizes/{id}/download`, `PATCH /matrizes/{id}` | Download original e edição da origem. |
 | Vitrines públicas | `POST /vitrines`, `GET /vitrines/{token}` | Criação e visualização por token. |
 | Gestão de vitrines | `GET /vitrines`, `PATCH /vitrines/{id}/status`, `DELETE /vitrines/{id}` | Listagem, desativação e exclusão. |
@@ -77,23 +77,43 @@ vínculos do desenho sem excluir as tags do sistema.
 
 ## Importação em lote
 
-`POST /api/v1/importacoes/lote` recebe `multipart/form-data`:
+O fluxo confiável cria primeiro um lote persistente:
 
-- `arquivos`: um ou mais arquivos `.PES`;
-- `caminhos_relativos`: JSON opcional, na mesma ordem dos arquivos;
-- `identificacao_origem`: texto opcional;
-- `nome_lote`: texto opcional.
-
-```bash
-curl -X POST http://localhost:8000/api/v1/importacoes/lote \
-  -F 'arquivos=@/caminho/flor.pes' \
-  -F 'arquivos=@/caminho/animais/gato.pes' \
-  -F 'caminhos_relativos=["flor.pes", "animais/gato.pes"]' \
-  -F 'identificacao_origem=Acervo antigo'
+```http
+POST /api/v1/importacoes/lotes
+Content-Type: application/json
 ```
 
-Cada arquivo é processado isoladamente. O relatório pode ser consultado depois
-em `GET /api/v1/importacoes/{id}`.
+```json
+{
+  "nome_lote": "Acervo antigo",
+  "identificacao_origem": "Pendrive azul",
+  "arquivos": [
+    {"nome_arquivo": "flor.pes", "caminho_relativo": "flores/flor.pes"},
+    {"nome_arquivo": "gato.pes", "caminho_relativo": "animais/gato.pes"}
+  ]
+}
+```
+
+A resposta contém o ID do lote e o ID de cada item. Cada arquivo é enviado
+isoladamente por `multipart/form-data`:
+
+```http
+POST /api/v1/importacoes/lotes/{id}/itens/{item_id}/arquivo
+```
+
+O frontend limita a três uploads simultâneos. Os estados do lote são
+`aguardando`, `processando`, `concluido` e `concluido_com_erros`; cada item
+termina como `importado`, `duplicado`, `invalido` ou `erro`.
+
+O progresso e o resultado completo são consultados em
+`GET /api/v1/importacoes/{id}`. O ID ativo fica salvo no cliente para que um
+reload ou timeout retome o acompanhamento. Se um reload impedir o envio de
+arquivos que ainda estavam apenas na fila do navegador, a interface permite
+encerrá-los explicitamente como erro por
+`POST /api/v1/importacoes/lotes/{id}/finalizar-pendentes`. O endpoint legado
+`POST /api/v1/importacoes/lote` continua disponível temporariamente para
+compatibilidade.
 
 ## Previews e downloads
 

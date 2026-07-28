@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from pydantic import TypeAdapter, ValidationError
@@ -6,14 +6,21 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.db.session import DbSession
-from app.models import Importacao, ItemImportacao, Matriz
+from app.models import ItemImportacao, Matriz
 from app.schemas.importacao import (
     AtualizarItemImportacaoRequest,
+    CriarImportacaoLoteRequest,
     ImportacaoArquivoResponse,
     ImportacaoLoteResponse,
     ItemImportacaoLoteResponse,
+    RegistrarFalhaItemRequest,
 )
-from app.services.importacao_lote import ImportacaoArquivoError, ImportacaoLoteService, ResultadoImportacaoLote
+from app.services.importacao_lote import (
+    ImportacaoArquivoError,
+    ImportacaoLoteService,
+    ItemImportado,
+    ResultadoImportacaoLote,
+)
 
 router = APIRouter(prefix="/importacoes", tags=["importações"])
 relative_paths_adapter = TypeAdapter(list[str])
@@ -36,7 +43,11 @@ def _to_lote_response(result: ResultadoImportacaoLote) -> ImportacaoLoteResponse
         nome_lote=result.nome_lote,
         status=result.status,
         total_arquivos=result.total_arquivos,
+        arquivos_processados=result.arquivos_processados,
         arquivos_importados=result.arquivos_importados,
+        arquivos_duplicados=result.arquivos_duplicados,
+        arquivos_invalidos=result.arquivos_invalidos,
+        arquivos_com_erro=result.arquivos_com_erro,
         arquivos_com_falha=result.arquivos_com_falha,
         iniciado_em=result.iniciado_em,
         finalizado_em=result.finalizado_em,
@@ -52,6 +63,99 @@ def _to_lote_response(result: ResultadoImportacaoLote) -> ImportacaoLoteResponse
             for item in result.itens
         ],
     )
+
+
+def _to_item_response(item: ItemImportado) -> ItemImportacaoLoteResponse:
+    return ItemImportacaoLoteResponse(
+        id=item.id,
+        nome_arquivo=item.nome_arquivo,
+        caminho_relativo=item.caminho_relativo,
+        status=item.status,
+        matriz_id=item.matriz_id,
+        motivo_falha=item.motivo_falha,
+    )
+
+
+def _raise_service_error(error: ImportacaoArquivoError) -> NoReturn:
+    message = str(error)
+    if "não encontrad" in message:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=message) from error
+    if "já está sendo processado" in message:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=message) from error
+    raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=message) from error
+
+
+@router.post("/lotes", status_code=status.HTTP_201_CREATED)
+async def criar_importacao_lote(
+    dados: CriarImportacaoLoteRequest,
+    session: DbSession,
+) -> ImportacaoLoteResponse:
+    try:
+        result = await ImportacaoLoteService().criar_lote(
+            session,
+            [(arquivo.nome_arquivo, arquivo.caminho_relativo) for arquivo in dados.arquivos],
+            dados.identificacao_origem.strip() if dados.identificacao_origem else None,
+            dados.nome_lote.strip() if dados.nome_lote else None,
+        )
+    except ImportacaoArquivoError as error:
+        _raise_service_error(error)
+    return _to_lote_response(result)
+
+
+@router.post(
+    "/lotes/{importacao_id}/itens/{item_id}/arquivo",
+)
+async def enviar_arquivo_lote(
+    importacao_id: int,
+    item_id: int,
+    arquivo: Annotated[UploadFile, File(description="Arquivo .PES deste item do lote")],
+    session: DbSession,
+) -> ItemImportacaoLoteResponse:
+    try:
+        item = await ImportacaoLoteService().processar_item(
+            session,
+            importacao_id,
+            item_id,
+            arquivo,
+        )
+    except ImportacaoArquivoError as error:
+        _raise_service_error(error)
+    return _to_item_response(item)
+
+
+@router.post("/lotes/{importacao_id}/itens/{item_id}/falha")
+async def registrar_falha_item_lote(
+    importacao_id: int,
+    item_id: int,
+    dados: RegistrarFalhaItemRequest,
+    session: DbSession,
+) -> ItemImportacaoLoteResponse:
+    try:
+        item = await ImportacaoLoteService().registrar_falha_item(
+            session,
+            importacao_id,
+            item_id,
+            dados.status,
+            dados.motivo,
+        )
+    except ImportacaoArquivoError as error:
+        _raise_service_error(error)
+    return _to_item_response(item)
+
+
+@router.post("/lotes/{importacao_id}/finalizar-pendentes")
+async def finalizar_itens_pendentes_lote(
+    importacao_id: int,
+    session: DbSession,
+) -> ImportacaoLoteResponse:
+    try:
+        result = await ImportacaoLoteService().finalizar_itens_pendentes(
+            session,
+            importacao_id,
+        )
+    except ImportacaoArquivoError as error:
+        _raise_service_error(error)
+    return _to_lote_response(result)
 
 
 @router.post("/lote", status_code=status.HTTP_201_CREATED)
@@ -85,36 +189,11 @@ async def obter_importacao(
     importacao_id: int,
     session: DbSession,
 ) -> ImportacaoLoteResponse:
-    query = (
-        select(Importacao)
-        .where(Importacao.id == importacao_id)
-        .options(selectinload(Importacao.itens))
-    )
-    importacao = (await session.execute(query)).scalar_one_or_none()
-    if importacao is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Importação não encontrada.")
-
-    return ImportacaoLoteResponse(
-        id=importacao.id,
-        nome_lote=importacao.nome_lote,
-        status=importacao.status,
-        total_arquivos=importacao.total_arquivos,
-        arquivos_importados=importacao.arquivos_importados,
-        arquivos_com_falha=importacao.arquivos_com_falha,
-        iniciado_em=importacao.iniciado_em,
-        finalizado_em=importacao.finalizado_em,
-        itens=[
-            ItemImportacaoLoteResponse(
-                id=item.id,
-                nome_arquivo=item.nome_arquivo,
-                caminho_relativo=item.caminho_relativo,
-                status=item.status,
-                matriz_id=item.matriz_id,
-                motivo_falha=item.motivo_falha,
-            )
-            for item in importacao.itens
-        ],
-    )
+    try:
+        result = await ImportacaoLoteService().obter_resultado(session, importacao_id)
+    except ImportacaoArquivoError as error:
+        _raise_service_error(error)
+    return _to_lote_response(result)
 
 
 @router.post("/arquivo", status_code=status.HTTP_201_CREATED)

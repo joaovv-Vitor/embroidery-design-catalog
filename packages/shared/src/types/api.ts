@@ -10,8 +10,10 @@ export interface DesenhoDetalhe extends DesenhoCard { categoria_id:number|null; 
 export interface DesenhoResumo { id:number; nome:string; categoria_id:number|null; favorito:boolean; tags:TagResumo[] }
 export interface DesenhoLixeira { id:number; nome:string; preview_url:string|null; excluido_em:string; recuperavel_ate:string; aviso:string }
 export interface ImportacaoArquivo { importacao_id:number; item_importacao_id:number; desenho_id:number; matriz_id:number; nome:string; largura_mm:number; altura_mm:number; quantidade_pontos:number; quantidade_cores:number }
-export interface ItemImportacaoLote { id:number; nome_arquivo:string; caminho_relativo:string|null; status:string; matriz_id:number|null; motivo_falha:string|null }
-export interface ImportacaoLote { id:number; nome_lote:string; status:string; total_arquivos:number; arquivos_importados:number; arquivos_com_falha:number; iniciado_em:string; finalizado_em:string|null; itens:ItemImportacaoLote[] }
+export type ImportacaoLoteStatus = 'aguardando'|'processando'|'concluido'|'concluido_com_erros'
+export type ItemImportacaoStatus = 'aguardando'|'processando'|'importado'|'duplicado'|'invalido'|'erro'
+export interface ItemImportacaoLote { id:number; nome_arquivo:string; caminho_relativo:string|null; status:ItemImportacaoStatus; matriz_id:number|null; motivo_falha:string|null }
+export interface ImportacaoLote { id:number; nome_lote:string; status:ImportacaoLoteStatus; total_arquivos:number; arquivos_processados:number; arquivos_importados:number; arquivos_duplicados:number; arquivos_invalidos:number; arquivos_com_erro:number; arquivos_com_falha:number; iniciado_em:string; finalizado_em:string|null; itens:ItemImportacaoLote[] }
 export interface ApiErrorBody { detail?: string | Array<{msg:string}> }
 
 export interface ItemVitrineCriada { id:number; desenho_id:number|null; nome:string; preview_url:string|null }

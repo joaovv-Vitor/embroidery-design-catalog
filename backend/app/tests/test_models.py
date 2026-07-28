@@ -79,3 +79,19 @@ def test_drawing_tag_association_has_constraints_and_filter_index() -> None:
     assert {index.name for index in association.indexes} == {
         "ix_desenhos_tags_tag_id_desenho_id"
     }
+
+
+def test_import_batch_has_origin_and_status_constraints() -> None:
+    importacao = Base.metadata.tables["importacoes"]
+    item = Base.metadata.tables["itens_importacao"]
+
+    assert {
+        foreign_key.target_fullname
+        for foreign_key in importacao.foreign_keys
+    } == {"origens_importacao.id"}
+    assert "ck_importacoes_status" in {
+        constraint.name for constraint in importacao.constraints
+    }
+    assert "ck_itens_importacao_status" in {
+        constraint.name for constraint in item.constraints
+    }

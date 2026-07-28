@@ -1,6 +1,7 @@
 export * from './services/catalogService'
 export * from './services/catalogStore'
 export * from './services/importService'
+export * from './services/reliableBatchImport'
 export * from './services/showcaseService'
 export * from './platform/importSelection'
 export * from './platform/machineTransfer'

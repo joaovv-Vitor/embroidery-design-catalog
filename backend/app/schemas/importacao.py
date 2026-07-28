@@ -1,13 +1,47 @@
 from datetime import datetime
+from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+
+class ImportacaoStatus(StrEnum):
+    AGUARDANDO = "aguardando"
+    PROCESSANDO = "processando"
+    CONCLUIDO = "concluido"
+    CONCLUIDO_COM_ERROS = "concluido_com_erros"
+
+
+class ItemImportacaoStatus(StrEnum):
+    AGUARDANDO = "aguardando"
+    PROCESSANDO = "processando"
+    IMPORTADO = "importado"
+    DUPLICADO = "duplicado"
+    INVALIDO = "invalido"
+    ERRO = "erro"
+
+
+class CriarLoteArquivoRequest(BaseModel):
+    nome_arquivo: str = Field(min_length=1, max_length=255)
+    caminho_relativo: str | None = Field(default=None, max_length=1024)
+
+
+class CriarImportacaoLoteRequest(BaseModel):
+    arquivos: list[CriarLoteArquivoRequest] = Field(min_length=1, max_length=2000)
+    identificacao_origem: str | None = Field(default=None, max_length=255)
+    nome_lote: str | None = Field(default=None, max_length=255)
+
+
+class RegistrarFalhaItemRequest(BaseModel):
+    status: Literal["invalido", "erro"]
+    motivo: str = Field(min_length=1, max_length=1000)
 
 
 class ItemImportacaoLoteResponse(BaseModel):
     id: int
     nome_arquivo: str
     caminho_relativo: str | None
-    status: str
+    status: ItemImportacaoStatus
     matriz_id: int | None
     motivo_falha: str | None
 
@@ -15,9 +49,13 @@ class ItemImportacaoLoteResponse(BaseModel):
 class ImportacaoLoteResponse(BaseModel):
     id: int
     nome_lote: str
-    status: str
+    status: ImportacaoStatus
     total_arquivos: int
+    arquivos_processados: int
     arquivos_importados: int
+    arquivos_duplicados: int
+    arquivos_invalidos: int
+    arquivos_com_erro: int
     arquivos_com_falha: int
     iniciado_em: datetime
     finalizado_em: datetime | None

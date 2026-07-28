@@ -27,6 +27,22 @@ def test_single_file_import_route_is_documented() -> None:
     assert "post" in schema["paths"]["/api/v1/importacoes/arquivo"]
 
 
+def test_reliable_batch_routes_are_documented() -> None:
+    schema = app.openapi()
+
+    assert "post" in schema["paths"]["/api/v1/importacoes/lotes"]
+    assert "post" in schema["paths"][
+        "/api/v1/importacoes/lotes/{importacao_id}/itens/{item_id}/arquivo"
+    ]
+    assert "post" in schema["paths"][
+        "/api/v1/importacoes/lotes/{importacao_id}/itens/{item_id}/falha"
+    ]
+    assert "post" in schema["paths"][
+        "/api/v1/importacoes/lotes/{importacao_id}/finalizar-pendentes"
+    ]
+    assert "get" in schema["paths"]["/api/v1/importacoes/{importacao_id}"]
+
+
 def test_parse_relative_paths_json() -> None:
     assert _parse_caminhos_relativos('["flor.pes", "animais/gato.pes"]') == [
         "flor.pes",

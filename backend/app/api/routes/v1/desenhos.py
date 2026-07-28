@@ -1,12 +1,14 @@
+import asyncio
 import hashlib
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Header, HTTPException, Path, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from starlette.background import BackgroundTask
 
 from app.core.config import get_settings
 from app.db.session import DbSession
@@ -16,6 +18,7 @@ from app.schemas.desenho import (
     AgruparMatrizesRequest,
     AtualizarDesenhoRequest,
     AtualizarFavoritoRequest,
+    BaixarMatrizesZipRequest,
     CategoriaDetalheResponse,
     CategorizarDesenhosLoteRequest,
     CategorizarDesenhosLoteResponse,
@@ -31,6 +34,11 @@ from app.services.agrupamento_desenho import (
     AgrupamentoDesenhoInvalidoError,
     AgrupamentoDesenhoNaoEncontradoError,
     AgrupamentoDesenhoService,
+)
+from app.services.matrizes_zip import (
+    MatrizesZipMuitoGrandeError,
+    MatrizesZipService,
+    nome_arquivo_zip,
 )
 from app.services.remocao_desenho import RemocaoDesenhoService
 from app.services.storage import ObjectStorage
@@ -75,8 +83,8 @@ def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
     )
 
 
-def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
-    matrizes_desenho = (
+def _matrizes_do_desenho(desenho: Desenho) -> list[Matriz]:
+    return (
         [
             matriz
             for desenho_original in getattr(desenho, "desenhos_agrupados", [])
@@ -85,10 +93,21 @@ def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
         if getattr(desenho, "eh_agrupamento", False)
         else desenho.matrizes
     )
+
+
+def _detalhe_desenho(desenho: Desenho) -> DesenhoDetalheResponse:
+    matrizes_desenho = _matrizes_do_desenho(desenho)
     matrizes = [
         MatrizVariacaoResponse(
             id=matriz.id,
             nome_arquivo=matriz.arquivo_backup.nome_original,
+            preview_url=f"/api/v1/matrizes/{matriz.id}/preview"
+            if getattr(
+                getattr(matriz, "desenho", None),
+                "imagem_preview_chave",
+                desenho.imagem_preview_chave,
+            )
+            else None,
             formato=matriz.formato,
             rotulo_tamanho=matriz.rotulo_tamanho,
             largura_mm=float(matriz.largura_mm),
@@ -336,6 +355,55 @@ async def desagrupar_matrizes(
     return DesagruparDesenhoResponse(
         desenho_id_removido=desenho_id,
         desenho_ids_restaurados=desenho_ids,
+    )
+
+
+@router.post("/{desenho_id}/download-zip")
+async def baixar_matrizes_zip(
+    desenho_id: Annotated[int, Path(ge=1)],
+    dados: BaixarMatrizesZipRequest,
+    session: DbSession,
+) -> FileResponse:
+    desenho = await session.scalar(
+        select(Desenho)
+        .options(
+            selectinload(Desenho.matrizes).selectinload(Matriz.arquivo_backup),
+            selectinload(Desenho.desenhos_agrupados)
+            .selectinload(Desenho.matrizes)
+            .selectinload(Matriz.arquivo_backup),
+        )
+        .where(
+            Desenho.id == desenho_id,
+            Desenho.excluido_em.is_(None),
+            Desenho.agrupamento_pai_id.is_(None),
+        )
+    )
+    if desenho is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Desenho não encontrado.")
+
+    matrizes_por_id = {matriz.id: matriz for matriz in _matrizes_do_desenho(desenho)}
+    if not set(dados.matriz_ids).issubset(matrizes_por_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Uma ou mais matrizes não pertencem a este desenho.",
+        )
+    matrizes = [matrizes_por_id[matriz_id] for matriz_id in dados.matriz_ids]
+
+    try:
+        zip_path = await asyncio.to_thread(MatrizesZipService().criar, matrizes)
+    except MatrizesZipMuitoGrandeError as error:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=str(error),
+        ) from error
+    except ClientError as error:
+        raise _storage_http_exception(error) from error
+
+    return FileResponse(
+        path=zip_path,
+        media_type="application/zip",
+        filename=nome_arquivo_zip(desenho.nome),
+        background=BackgroundTask(zip_path.unlink, missing_ok=True),
     )
 
 

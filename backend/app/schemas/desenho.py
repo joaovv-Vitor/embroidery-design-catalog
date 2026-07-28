@@ -54,6 +54,7 @@ class CatalogoDesenhosResponse(BaseModel):
 class MatrizVariacaoResponse(BaseModel):
     id: int
     nome_arquivo: str
+    preview_url: str | None
     formato: str
     rotulo_tamanho: str | None
     largura_mm: float
@@ -154,3 +155,16 @@ class AgrupamentoDesenhoResponse(BaseModel):
 class DesagruparDesenhoResponse(BaseModel):
     desenho_id_removido: int
     desenho_ids_restaurados: list[int]
+
+
+class BaixarMatrizesZipRequest(BaseModel):
+    matriz_ids: list[int] = Field(min_length=1, max_length=100)
+
+    @field_validator("matriz_ids")
+    @classmethod
+    def validar_matriz_ids(cls, matriz_ids: list[int]) -> list[int]:
+        if any(matriz_id < 1 for matriz_id in matriz_ids):
+            raise ValueError("Os IDs das matrizes devem ser maiores que zero.")
+        if len(matriz_ids) != len(set(matriz_ids)):
+            raise ValueError("Cada matriz deve aparecer somente uma vez.")
+        return matriz_ids

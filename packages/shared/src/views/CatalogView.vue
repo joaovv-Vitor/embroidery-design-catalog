@@ -27,6 +27,7 @@ import DesignEditModal from '../components/catalog/DesignEditModal.vue'
 import DesignModal from '../components/catalog/DesignModal.vue'
 import GroupDesignsModal from '../components/catalog/GroupDesignsModal.vue'
 import RemovalConfirmModal from '../components/catalog/RemovalConfirmModal.vue'
+import UngroupConfirmModal from '../components/catalog/UngroupConfirmModal.vue'
 import ShowcaseCreateModal from '../components/showcase/ShowcaseCreateModal.vue'
 import ShowcaseCreatedModal from '../components/showcase/ShowcaseCreatedModal.vue'
 import LoadingSpinner from '../components/ui/LoadingSpinner.vue'
@@ -52,8 +53,11 @@ const detail = ref<DesenhoDetalhe | null>(null)
 const detailLoading = ref(false)
 const editingDetail = ref(false)
 const confirmingRemoval = ref(false)
+const confirmingUngroup = ref(false)
 const removalLoading = ref(false)
 const removalError = ref('')
+const ungroupLoading = ref(false)
+const ungroupError = ref('')
 const favoritePendingIds = ref<Set<number>>(new Set())
 const favoriteFeedback = ref('')
 const selectionMode = ref(false)
@@ -552,6 +556,8 @@ async function openDetail(id: number): Promise<void> {
 function closeDetail(): void {
   editingDetail.value = false
   confirmingRemoval.value = false
+  confirmingUngroup.value = false
+  ungroupError.value = ''
   detail.value = null
 }
 
@@ -587,6 +593,31 @@ async function moveDetailToTrash(): Promise<void> {
     removalError.value = apiErrorMessage(requestError, 'Não foi possível mover o desenho para a lixeira.')
   } finally {
     removalLoading.value = false
+  }
+}
+
+async function ungroupDetail(): Promise<void> {
+  if (!detail.value?.agrupado) return
+  const designName = detail.value.nome
+  const variationCount = detail.value.matrizes.length
+  ungroupLoading.value = true
+  ungroupError.value = ''
+
+  try {
+    await catalogService.ungroupDesign(detail.value.id)
+    catalogStore.invalidateCatalog()
+    closeDetail()
+    await loadCatalog()
+    showFavoriteFeedback(
+      `${designName} foi separado em ${variationCount} ${variationCount === 1 ? 'matriz' : 'matrizes'}.`,
+    )
+  } catch (requestError) {
+    ungroupError.value = apiErrorMessage(
+      requestError,
+      'Não foi possível desfazer o agrupamento.',
+    )
+  } finally {
+    ungroupLoading.value = false
   }
 }
 
@@ -846,13 +877,14 @@ onBeforeUnmount(() => {
     <LoadingSpinner />
   </div>
   <DesignModal
-    v-if="detail && !editingDetail && !confirmingRemoval"
+    v-if="detail && !editingDetail && !confirmingRemoval && !confirmingUngroup"
     :design="detail"
     :favorite-loading="favoritePendingIds.has(detail.id)"
     @close="closeDetail"
     @edit="editingDetail = true"
     @favorite="toggleFavorite"
     @remove="confirmingRemoval = true"
+    @ungroup="confirmingUngroup = true"
   />
   <DesignEditModal
     v-if="detail && editingDetail"
@@ -868,6 +900,15 @@ onBeforeUnmount(() => {
     :error="removalError"
     @cancel="confirmingRemoval = false"
     @confirm="moveDetailToTrash"
+  />
+  <UngroupConfirmModal
+    v-if="detail && confirmingUngroup"
+    :design-name="detail.nome"
+    :variation-count="detail.matrizes.length"
+    :loading="ungroupLoading"
+    :error="ungroupError"
+    @cancel="confirmingUngroup = false; ungroupError = ''"
+    @confirm="ungroupDetail"
   />
 
   <div

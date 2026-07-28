@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { AlertCircle, CheckCircle2, Download, ImageOff, MapPin, Pencil, Send, Star, Trash2, X } from 'lucide-vue-next'
+import { AlertCircle, Archive, CheckCircle2, Download, ImageOff, MapPin, Pencil, Send, Star, Trash2, Unlink2, X } from 'lucide-vue-next'
 
 import type { DesenhoDetalhe, MatrizVariacao } from '@catalogo-bordados/shared'
 import { apiErrorMessage } from '@catalogo-bordados/shared'
@@ -20,12 +20,17 @@ const emit = defineEmits<{
   edit: []
   favorite: [design: DesenhoDetalhe]
   remove: []
+  ungroup: []
 }>()
 
 const numberFormatter = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 })
 const pointsFormatter = new Intl.NumberFormat('pt-BR')
 const titleId = `design-detail-title-${props.design.id}`
 const downloadingId = ref<number | null>(null)
+const zipLoading = ref(false)
+const selectedMatrixIds = ref<Set<number>>(
+  new Set(props.design.matrizes.map((matrix) => matrix.id)),
+)
 const downloadError = ref('')
 const downloadSuccess = ref('')
 const transferMatrix = ref<MatrizVariacao | null>(null)
@@ -35,6 +40,17 @@ function closeOnEscape(event: KeyboardEvent): void {
   if (event.key === 'Escape' && !transferMatrix.value) emit('close')
 }
 
+function saveDownload(download: { blob: Blob; filename: string }): void {
+  const objectUrl = URL.createObjectURL(download.blob)
+  const anchor = document.createElement('a')
+  anchor.href = objectUrl
+  anchor.download = download.filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+}
+
 async function downloadMatrix(matrix: MatrizVariacao): Promise<void> {
   downloadingId.value = matrix.id
   downloadError.value = ''
@@ -42,14 +58,7 @@ async function downloadMatrix(matrix: MatrizVariacao): Promise<void> {
 
   try {
     const download = await catalogService.downloadMatrix(matrix.download_url)
-    const objectUrl = URL.createObjectURL(download.blob)
-    const anchor = document.createElement('a')
-    anchor.href = objectUrl
-    anchor.download = download.filename
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    saveDownload(download)
     downloadSuccess.value = `${download.filename} preparado para download.`
   } catch (error) {
     downloadError.value = apiErrorMessage(
@@ -58,6 +67,44 @@ async function downloadMatrix(matrix: MatrizVariacao): Promise<void> {
     )
   } finally {
     downloadingId.value = null
+  }
+}
+
+function toggleMatrixSelection(matrixId: number): void {
+  const next = new Set(selectedMatrixIds.value)
+  if (next.has(matrixId)) next.delete(matrixId)
+  else next.add(matrixId)
+  selectedMatrixIds.value = next
+}
+
+function selectAllMatrices(): void {
+  selectedMatrixIds.value = new Set(props.design.matrizes.map((matrix) => matrix.id))
+}
+
+function clearMatrixSelection(): void {
+  selectedMatrixIds.value = new Set()
+}
+
+async function downloadSelectedZip(): Promise<void> {
+  if (!selectedMatrixIds.value.size) return
+  zipLoading.value = true
+  downloadError.value = ''
+  downloadSuccess.value = ''
+
+  try {
+    const download = await catalogService.downloadMatricesZip(
+      props.design.id,
+      Array.from(selectedMatrixIds.value),
+    )
+    saveDownload(download)
+    downloadSuccess.value = `${download.filename} preparado para download.`
+  } catch (error) {
+    downloadError.value = apiErrorMessage(
+      error,
+      'Não foi possível preparar o arquivo ZIP com as matrizes selecionadas.',
+    )
+  } finally {
+    zipLoading.value = false
   }
 }
 
@@ -131,6 +178,16 @@ onBeforeUnmount(() => {
             Editar
           </button>
           <button
+            v-if="design.agrupado"
+            type="button"
+            class="ml-2 mt-4 inline-flex items-center gap-2 rounded-full border border-amber-200 px-3 py-2 text-sm font-medium text-amber-800 transition hover:bg-amber-50"
+            @click="emit('ungroup')"
+          >
+            <Unlink2 :size="17" />
+            Desfazer agrupamento
+          </button>
+          <button
+            v-else
             type="button"
             class="ml-2 mt-4 inline-flex items-center gap-2 rounded-full border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"
             @click="emit('remove')"
@@ -176,14 +233,66 @@ onBeforeUnmount(() => {
           {{ downloadSuccess }}
         </div>
 
+        <div
+          v-if="design.agrupado && design.matrizes.length > 1"
+          class="mb-4 flex flex-col gap-3 rounded-2xl bg-cream p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <strong class="text-sm text-purple">{{ selectedMatrixIds.size }}</strong>
+            <span class="ml-1 text-xs text-muted">de {{ design.matrizes.length }} selecionadas</span>
+            <div class="mt-2 flex gap-3 text-xs">
+              <button type="button" class="font-semibold text-purple underline" @click="selectAllMatrices">
+                Selecionar todas
+              </button>
+              <button type="button" class="font-semibold text-muted underline" @click="clearMatrixSelection">
+                Limpar seleção
+              </button>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="primary-button !px-4 !py-2.5 text-sm"
+            :disabled="!selectedMatrixIds.size || zipLoading"
+            @click="downloadSelectedZip"
+          >
+            <LoadingSpinner v-if="zipLoading" />
+            <Archive v-else :size="17" />
+            {{ zipLoading ? 'Preparando ZIP…' : 'Baixar selecionadas (.zip)' }}
+          </button>
+        </div>
+
         <div class="space-y-4">
           <article
             v-for="item in design.matrizes"
             :key="item.id"
             class="rounded-2xl border border-line p-4"
+            :class="design.agrupado && selectedMatrixIds.has(item.id) ? 'ring-2 ring-terracotta/40' : ''"
           >
+            <div class="mb-3 flex items-center gap-3">
+              <input
+                v-if="design.agrupado"
+                type="checkbox"
+                class="h-5 w-5 rounded border-line text-terracotta focus:ring-terracotta"
+                :checked="selectedMatrixIds.has(item.id)"
+                :aria-label="`Selecionar ${item.nome_arquivo}`"
+                @change="toggleMatrixSelection(item.id)"
+              />
+              <p class="min-w-0 truncate text-sm font-semibold text-purple" :title="item.nome_arquivo">
+                {{ item.nome_arquivo }}
+              </p>
+            </div>
             <div class="flex flex-col items-start justify-between gap-4 sm:flex-row">
-              <div class="min-w-0">
+              <div class="flex min-w-0 gap-3">
+                <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-cream p-2">
+                  <ApiImage
+                    v-if="item.preview_url"
+                    :path="item.preview_url"
+                    :alt="`Preview de ${item.nome_arquivo}`"
+                    class="h-full w-full object-contain"
+                  />
+                  <ImageOff v-else :size="24" class="text-muted" />
+                </div>
+                <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <h4 class="font-semibold text-ink">
                     {{ item.rotulo_tamanho || 'Variação sem rótulo' }}
@@ -212,6 +321,7 @@ onBeforeUnmount(() => {
                     </dd>
                   </div>
                 </dl>
+                </div>
               </div>
 
               <div class="flex w-full shrink-0 flex-col gap-2 sm:w-auto">

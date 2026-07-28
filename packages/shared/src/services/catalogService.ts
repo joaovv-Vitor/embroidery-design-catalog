@@ -5,6 +5,7 @@ import type {
   CatalogoResponse,
   CategorizacaoLote,
   Categoria,
+  DesagrupamentoDesenho,
   DesenhoDetalhe,
   DesenhoLixeira,
   DesenhoResumo,
@@ -35,9 +36,9 @@ function downloadEndpoint(downloadUrl: string): string {
   return path.replace(/^\/api\/v1/, '')
 }
 
-function downloadFilename(contentDisposition: string | undefined): string {
+function downloadFilename(contentDisposition: string | undefined, fallback: string): string {
   const encodedFilename = contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
-  return encodedFilename ? decodeURIComponent(encodedFilename) : 'matriz.PES'
+  return encodedFilename ? decodeURIComponent(encodedFilename) : fallback
 }
 
 async function normalizeBlobError(error: unknown): Promise<never> {
@@ -89,11 +90,29 @@ export function createCatalogService(api: AxiosInstance) {
         })
       ).data
     },
+    async ungroupDesign(id: number): Promise<DesagrupamentoDesenho> {
+      return (
+        await api.post<DesagrupamentoDesenho>(`/desenhos/${id}/desagrupar`)
+      ).data
+    },
+    async downloadMatricesZip(id: number, matrixIds: number[]): Promise<MatrixDownload> {
+      try {
+        const response = await api.post<Blob>(
+          `/desenhos/${id}/download-zip`,
+          { matriz_ids: matrixIds },
+          { responseType:'blob' },
+        )
+        return {
+          blob: response.data,
+          filename: downloadFilename(response.headers['content-disposition'], 'matrizes.zip'),
+        }
+      } catch (error) { return normalizeBlobError(error) }
+    },
     async updateMatrix(id: number, data: UpdateMatrixData): Promise<MatrizAtualizada> { return (await api.patch<MatrizAtualizada>(`/matrizes/${id}`, data)).data },
     async downloadMatrix(downloadUrl: string): Promise<MatrixDownload> {
       try {
         const response = await api.get<Blob>(downloadEndpoint(downloadUrl), { responseType:'blob' })
-        return { blob:response.data, filename:downloadFilename(response.headers['content-disposition']) }
+        return { blob:response.data, filename:downloadFilename(response.headers['content-disposition'], 'matriz.PES') }
       } catch (error) { return normalizeBlobError(error) }
     },
     async categorize(id: number, categoria_id: number): Promise<DesenhoResumo> {

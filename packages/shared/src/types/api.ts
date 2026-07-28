@@ -11,7 +11,7 @@ export interface DesenhoCard {
   tamanhos_disponiveis:string[]
 }
 export interface CatalogoResponse { itens:DesenhoCard[]; total:number; pagina:number; por_pagina:number; total_paginas:number; tem_mais:boolean }
-export interface MatrizVariacao { id:number; nome_arquivo:string; formato:string; rotulo_tamanho:string|null; largura_mm:number; altura_mm:number; quantidade_cores:number; quantidade_pontos:number; origem_identificacao:string|null; caminho_relativo_origem:string|null; download_url:string }
+export interface MatrizVariacao { id:number; nome_arquivo:string; preview_url:string|null; formato:string; rotulo_tamanho:string|null; largura_mm:number; altura_mm:number; quantidade_cores:number; quantidade_pontos:number; origem_identificacao:string|null; caminho_relativo_origem:string|null; download_url:string }
 export interface MatrizAtualizada { id:number; origem_importacao_id:number|null; identificacao_origem:string|null; caminho_relativo_origem:string|null }
 export interface DesenhoDetalhe extends DesenhoCard { categoria_id:number|null; descricao:string|null; matrizes:MatrizVariacao[] }
 export interface DesenhoResumo { id:number; nome:string; categoria_id:number|null; favorito:boolean }

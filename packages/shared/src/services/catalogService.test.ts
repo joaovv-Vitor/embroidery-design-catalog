@@ -5,7 +5,7 @@ import { createCatalogService } from './catalogService'
 
 function createApiMock() {
   const get = vi.fn().mockResolvedValue({ data: [] })
-  const post = vi.fn().mockResolvedValue({ data: {} })
+  const post = vi.fn().mockResolvedValue({ data: {}, headers: {} })
   const patch = vi.fn().mockResolvedValue({ data: {} })
   const api = { get, post, patch } as unknown as AxiosInstance
 
@@ -77,5 +77,27 @@ describe('catalog service', () => {
     expect(post).toHaveBeenCalledWith('/desenhos/agrupar/preparar', {
       desenho_ids: [4, 8, 15],
     })
+  })
+
+  it('requests a ZIP with only the selected matrices', async () => {
+    const { api, post } = createApiMock()
+    const service = createCatalogService(api)
+
+    await service.downloadMatricesZip(9, [4, 8])
+
+    expect(post).toHaveBeenCalledWith(
+      '/desenhos/9/download-zip',
+      { matriz_ids: [4, 8] },
+      { responseType: 'blob' },
+    )
+  })
+
+  it('requests ungrouping by grouped design ID', async () => {
+    const { api, post } = createApiMock()
+    const service = createCatalogService(api)
+
+    await service.ungroupDesign(9)
+
+    expect(post).toHaveBeenCalledWith('/desenhos/9/desagrupar')
   })
 })

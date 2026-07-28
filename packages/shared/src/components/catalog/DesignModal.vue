@@ -129,9 +129,9 @@ onBeforeUnmount(() => {
     @click.self="emit('close')"
   >
     <div
-      class="grid max-h-[94vh] w-full max-w-[1000px] overflow-y-auto rounded-3xl bg-white shadow-2xl md:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
+      class="grid max-h-[94vh] w-full max-w-[1280px] overflow-y-auto rounded-3xl bg-white shadow-2xl md:h-[86vh] md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:overflow-hidden"
     >
-      <div class="flex min-h-72 items-center justify-center bg-cream p-6 sm:min-h-96 sm:p-10">
+      <div class="flex min-h-72 items-center justify-center bg-cream p-6 sm:min-h-96 sm:p-10 md:min-h-0">
         <ApiImage
           v-if="design.preview_url"
           :path="design.preview_url"
@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="relative p-6 sm:p-8">
+      <div class="relative flex min-h-0 flex-col p-6 sm:p-8">
         <button
           type="button"
           class="absolute right-5 top-5 rounded-full border border-line bg-white p-2 text-muted transition hover:text-purple"
@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
           <X />
         </button>
 
-        <div class="pr-14">
+        <div class="shrink-0 pr-14">
           <h2 :id="titleId" class="font-serif text-3xl text-purple sm:text-4xl">
             {{ design.nome }}
           </h2>
@@ -199,17 +199,17 @@ onBeforeUnmount(() => {
 
         <span
           v-if="design.categoria"
-          class="mt-5 inline-block rounded-full bg-[#EDF3ED] px-3 py-1 text-sm font-medium text-sage"
+          class="mt-5 shrink-0 self-start rounded-full bg-[#EDF3ED] px-3 py-1 text-sm font-medium text-sage"
         >
           {{ design.categoria.nome }}
         </span>
-        <span v-else class="mt-5 block text-sm text-muted">Sem categoria</span>
+        <span v-else class="mt-5 shrink-0 text-sm text-muted">Sem categoria</span>
 
-        <p v-if="design.descricao" class="mt-5 text-sm leading-6 text-muted">
+        <p v-if="design.descricao" class="mt-5 shrink-0 text-sm leading-6 text-muted">
           {{ design.descricao }}
         </p>
 
-        <div class="mb-3 mt-8 flex items-center justify-between gap-3">
+        <div class="mb-3 mt-8 flex shrink-0 items-center justify-between gap-3">
           <h3 class="font-semibold text-purple">Variações disponíveis</h3>
           <span class="text-xs text-muted">
             {{ design.matrizes.length }} {{ design.matrizes.length === 1 ? 'matriz' : 'matrizes' }}
@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
 
         <div
           v-if="downloadError"
-          class="mb-4 flex gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"
+          class="mb-4 flex shrink-0 gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700"
           role="alert"
         >
           <AlertCircle :size="18" class="shrink-0" />
@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
         </div>
         <div
           v-if="downloadSuccess"
-          class="mb-4 flex gap-2 rounded-xl bg-green-50 p-3 text-sm text-green-700"
+          class="mb-4 flex shrink-0 gap-2 rounded-xl bg-green-50 p-3 text-sm text-green-700"
           role="status"
         >
           <CheckCircle2 :size="18" class="shrink-0" />
@@ -235,7 +235,7 @@ onBeforeUnmount(() => {
 
         <div
           v-if="design.agrupado && design.matrizes.length > 1"
-          class="mb-4 flex flex-col gap-3 rounded-2xl bg-cream p-4 sm:flex-row sm:items-center sm:justify-between"
+          class="mb-4 flex shrink-0 flex-col gap-3 rounded-2xl bg-cream p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
             <strong class="text-sm text-purple">{{ selectedMatrixIds.size }}</strong>
@@ -261,7 +261,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="space-y-4">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1">
           <article
             v-for="item in design.matrizes"
             :key="item.id"
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="flex flex-col items-start justify-between gap-4 sm:flex-row">
               <div class="flex min-w-0 gap-3">
-                <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-cream p-2">
+                <div class="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-cream p-2 lg:h-28 lg:w-28">
                   <ApiImage
                     v-if="item.preview_url"
                     :path="item.preview_url"
@@ -293,34 +293,34 @@ onBeforeUnmount(() => {
                   <ImageOff v-else :size="24" class="text-muted" />
                 </div>
                 <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <h4 class="font-semibold text-ink">
-                    {{ item.rotulo_tamanho || 'Variação sem rótulo' }}
-                  </h4>
-                  <span class="rounded-full bg-purple/10 px-2 py-1 text-xs font-semibold uppercase text-purple">
-                    {{ item.formato }}
-                  </span>
-                </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h4 class="font-semibold text-ink">
+                      {{ item.rotulo_tamanho || 'Variação sem rótulo' }}
+                    </h4>
+                    <span class="rounded-full bg-purple/10 px-2 py-1 text-xs font-semibold uppercase text-purple">
+                      {{ item.formato }}
+                    </span>
+                  </div>
 
-                <dl class="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-xs sm:grid-cols-3">
-                  <div>
-                    <dt class="text-muted">Dimensões</dt>
-                    <dd class="mt-0.5 font-medium text-ink">
-                      {{ numberFormatter.format(item.largura_mm) }} ×
-                      {{ numberFormatter.format(item.altura_mm) }} mm
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-muted">Cores</dt>
-                    <dd class="mt-0.5 font-medium text-ink">{{ item.quantidade_cores }}</dd>
-                  </div>
-                  <div>
-                    <dt class="text-muted">Pontos</dt>
-                    <dd class="mt-0.5 font-medium text-ink">
-                      {{ pointsFormatter.format(item.quantidade_pontos) }}
-                    </dd>
-                  </div>
-                </dl>
+                  <dl class="mt-3 grid grid-cols-2 gap-x-5 gap-y-2 text-xs sm:grid-cols-3">
+                    <div>
+                      <dt class="text-muted">Dimensões</dt>
+                      <dd class="mt-0.5 font-medium text-ink">
+                        {{ numberFormatter.format(item.largura_mm) }} ×
+                        {{ numberFormatter.format(item.altura_mm) }} mm
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-muted">Cores</dt>
+                      <dd class="mt-0.5 font-medium text-ink">{{ item.quantidade_cores }}</dd>
+                    </div>
+                    <div>
+                      <dt class="text-muted">Pontos</dt>
+                      <dd class="mt-0.5 font-medium text-ink">
+                        {{ pointsFormatter.format(item.quantidade_pontos) }}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
               </div>
 

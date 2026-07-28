@@ -71,6 +71,15 @@ async def pesquisar_desenhos(
         int | None,
         Query(ge=1, description="Filtra desenhos pela categoria principal."),
     ] = None,
+    sem_categoria: Annotated[
+        bool,
+        Query(
+            description=(
+                "Quando verdadeiro, retorna somente desenhos sem categoria "
+                "e ignora categoria_id."
+            ),
+        ),
+    ] = False,
     somente_favoritos: Annotated[
         bool,
         Query(description="Quando verdadeiro, retorna somente desenhos favoritos."),
@@ -104,7 +113,9 @@ async def pesquisar_desenhos(
     termo = busca.strip() if busca else None
     if termo:
         filtros.append(_filtro_busca(termo))
-    if categoria_id is not None:
+    if sem_categoria:
+        filtros.append(Desenho.categoria_id.is_(None))
+    elif categoria_id is not None:
         filtros.append(Desenho.categoria_id == categoria_id)
     if favorito is not None:
         filtros.append(Desenho.favorito.is_(favorito))

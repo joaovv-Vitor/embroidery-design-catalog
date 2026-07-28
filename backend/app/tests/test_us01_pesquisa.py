@@ -19,6 +19,7 @@ def test_catalog_search_parameters_are_documented() -> None:
     assert {
         "busca",
         "categoria_id",
+        "sem_categoria",
         "somente_favoritos",
         "ordenar_por",
         "ordem",

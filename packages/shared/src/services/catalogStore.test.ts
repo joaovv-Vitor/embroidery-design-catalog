@@ -34,10 +34,11 @@ describe('catalog store', () => {
 
     await store.getCatalog({ categoria_id: 1 })
     await store.getCatalog({ categoria_id: 2 })
+    await store.getCatalog({ sem_categoria: true })
     store.invalidateCatalog()
     await store.getCatalog({ categoria_id: 1 })
 
-    expect(list).toHaveBeenCalledTimes(3)
+    expect(list).toHaveBeenCalledTimes(4)
   })
 
   it('caches categories until they are invalidated', async () => {

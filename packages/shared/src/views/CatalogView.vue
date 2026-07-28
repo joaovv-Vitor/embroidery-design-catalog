@@ -41,6 +41,7 @@ const error = ref('')
 const loadMoreError = ref('')
 const query = ref('')
 const selectedCategory = ref<number | null>(null)
+const uncategorizedOnly = ref(false)
 const favoritesOnly = ref(false)
 const detail = ref<DesenhoDetalhe | null>(null)
 const detailLoading = ref(false)
@@ -68,6 +69,17 @@ const catalogRequestGuard = createLatestRequestGuard()
 
 const visibleItems = computed(() => items.value)
 const visibleTotal = computed(() => total.value)
+const resultLabel = computed(() => {
+  if (uncategorizedOnly.value) {
+    return visibleTotal.value === 1 ? 'matriz sem categoria' : 'matrizes sem categoria'
+  }
+  return visibleTotal.value === 1 ? 'desenho encontrado' : 'desenhos encontrados'
+})
+const showAllCategorizedMessage = computed(() =>
+  uncategorizedOnly.value
+  && !query.value.trim()
+  && !favoritesOnly.value,
+)
 
 const selectedDesigns = computed(() => Array.from(selected.value.values()))
 
@@ -76,6 +88,7 @@ const hasActiveFilters = computed(() =>
     query.value.trim()
     || favoritesOnly.value
     || selectedCategory.value !== null
+    || uncategorizedOnly.value
   ),
 )
 
@@ -90,6 +103,7 @@ async function loadCatalog(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
+      sem_categoria: uncategorizedOnly.value || undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: 1,
       por_pagina: catalogPageSize,
@@ -119,6 +133,7 @@ async function loadMore(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
+      sem_categoria: uncategorizedOnly.value || undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: page.value + 1,
       por_pagina: catalogPageSize,
@@ -171,11 +186,18 @@ function clearSearch(): void {
 
 function selectAll(): void {
   selectedCategory.value = null
+  uncategorizedOnly.value = false
   favoritesOnly.value = false
 }
 
 function selectCategory(categoryId: number): void {
   selectedCategory.value = categoryId
+  uncategorizedOnly.value = false
+}
+
+function selectUncategorized(): void {
+  selectedCategory.value = null
+  uncategorizedOnly.value = true
 }
 
 function toggleFavoritesFilter(): void {
@@ -318,7 +340,8 @@ function matchesCurrentFilters(design: DesenhoCard): boolean {
   return Boolean(
     matchesQuery
     && (!favoritesOnly.value || design.favorito)
-    && (selectedCategory.value === null || design.categoria?.id === selectedCategory.value),
+    && (selectedCategory.value === null || design.categoria?.id === selectedCategory.value)
+    && (!uncategorizedOnly.value || design.categoria === null),
   )
 }
 
@@ -370,7 +393,7 @@ async function handleEditSaved(): Promise<void> {
 }
 
 watch(query, scheduleSearch)
-watch([favoritesOnly, selectedCategory], loadCatalog)
+watch([favoritesOnly, selectedCategory, uncategorizedOnly], loadCatalog)
 watch(loadMoreSentinel, syncLoadMoreObserver)
 watch([hasMore, loading, loadingMore], async () => {
   await nextTick()
@@ -451,7 +474,7 @@ onBeforeUnmount(() => {
 
       <p class="whitespace-nowrap text-sm text-muted" aria-live="polite">
         <strong class="text-purple">{{ visibleTotal }}</strong>
-        {{ visibleTotal === 1 ? 'desenho encontrado' : 'desenhos encontrados' }}
+        {{ resultLabel }}
       </p>
     </div>
 
@@ -459,13 +482,25 @@ onBeforeUnmount(() => {
       <button
         :class="[
           'rounded-full px-4 py-2 text-sm font-medium transition',
-          selectedCategory === null && !favoritesOnly
+          selectedCategory === null && !uncategorizedOnly && !favoritesOnly
             ? 'bg-terracotta text-white'
             : 'border border-line bg-white text-muted',
         ]"
         @click="selectAll"
       >
         Todos
+      </button>
+      <button
+        :class="[
+          'rounded-full px-4 py-2 text-sm font-medium transition',
+          uncategorizedOnly
+            ? 'bg-terracotta text-white'
+            : 'border border-line bg-white text-muted',
+        ]"
+        :aria-pressed="uncategorizedOnly"
+        @click="selectUncategorized"
+      >
+        Sem categoria
       </button>
       <button
         v-for="category in categories"
@@ -521,10 +556,22 @@ onBeforeUnmount(() => {
     >
       <FolderOpen class="mx-auto text-sage" :size="42" />
       <h2 class="mt-4 font-serif text-2xl text-purple">
-        {{ hasActiveFilters ? 'Nenhum desenho encontrado' : 'Seu catálogo está esperando o primeiro bordado' }}
+        {{
+          showAllCategorizedMessage
+            ? 'Todas as matrizes já foram categorizadas'
+            : hasActiveFilters
+              ? 'Nenhum desenho encontrado'
+              : 'Seu catálogo está esperando o primeiro bordado'
+        }}
       </h2>
       <p class="mt-2 text-sm text-muted">
-        {{ hasActiveFilters ? 'Tente ajustar sua busca ou os filtros.' : 'Importe uma matriz .PES para começar.' }}
+        {{
+          showAllCategorizedMessage
+            ? 'Não há matrizes pendentes de organização.'
+            : hasActiveFilters
+              ? 'Tente ajustar sua busca ou os filtros.'
+              : 'Importe uma matriz .PES para começar.'
+        }}
       </p>
     </div>
 

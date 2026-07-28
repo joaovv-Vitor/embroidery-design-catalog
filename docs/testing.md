@@ -53,6 +53,9 @@ Windows com um dispositivo apropriado conectado.
 - [ ] A primeira consulta carrega no máximo 12 desenhos em telas maiores e 8 em telas menores.
 - [ ] Pesquisa, categoria, favoritos e ordenação retornam resultados corretos.
 - [ ] Categoria e favoritos podem ser combinados na mesma consulta.
+- [ ] **Sem categoria** lista somente matrizes pendentes e funciona junto com a busca.
+- [ ] Ao categorizar uma matriz filtrada, ela deixa a lista sem recarregar os demais cards.
+- [ ] Quando não houver pendências, a interface informa que todas as matrizes foram categorizadas.
 - [ ] **Carregar mais desenhos** não duplica cards.
 - [ ] Previews são carregados progressivamente e falhas exibem fallback.
 - [ ] Detalhes, edição, favorito e download funcionam.

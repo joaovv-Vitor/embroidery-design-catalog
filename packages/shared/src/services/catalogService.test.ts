@@ -23,6 +23,17 @@ describe('catalog service', () => {
     })
   })
 
+  it('forwards the uncategorized filter with text search', async () => {
+    const { api, get } = createApiMock()
+    const service = createCatalogService(api)
+
+    await service.list({ busca: 'flor', sem_categoria: true })
+
+    expect(get).toHaveBeenCalledWith('/catalogo/desenhos', {
+      params: { busca: 'flor', sem_categoria: true },
+    })
+  })
+
   it('sends the category when updating a drawing', async () => {
     const { api, patch } = createApiMock()
     const service = createCatalogService(api)

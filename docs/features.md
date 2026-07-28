@@ -8,7 +8,7 @@ Este documento registra somente comportamentos presentes no código atual.
 
 - cards com preview, nome, categoria e estado de favorito;
 - pesquisa por nome do desenho ou nome da categoria;
-- filtros combináveis por categoria e favoritos;
+- filtros combináveis por categoria, ausência de categoria e favoritos;
 - ordenação por nome, criação ou atualização;
 - paginação de até 50 itens, com 12 itens por padrão (8 em telas menores) e ação de carregar mais;
 - lazy loading, skeleton, fallback de imagem e cache HTTP de previews.

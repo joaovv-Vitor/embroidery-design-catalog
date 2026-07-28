@@ -15,6 +15,7 @@ export type CatalogOrderDirection = 'asc'|'desc'
 export interface CatalogParams {
   busca?:string
   categoria_id?:number
+  sem_categoria?:boolean
   somente_favoritos?:boolean
   ordenar_por?:CatalogOrderBy
   ordem?:CatalogOrderDirection

@@ -31,7 +31,7 @@ erro atualizados.
 Exemplo:
 
 ```http
-GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=12&busca=flor&categoria_id=2&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
+GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=12&busca=flor&sem_categoria=true&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
 ```
 
 Parâmetros suportados:
@@ -40,6 +40,8 @@ Parâmetros suportados:
 - `por_pagina`: padrão 12, máximo 50;
 - `busca`: nome do desenho ou categoria, até 120 caracteres;
 - `categoria_id`: categoria principal;
+- `sem_categoria`: quando verdadeiro, retorna somente desenhos sem categoria e
+  tem precedência sobre `categoria_id`;
 - `somente_favoritos`: filtro booleano;
 - `ordenar_por`: `nome`, `criado_em` ou `atualizado_em`;
 - `ordem`: `asc` ou `desc`.

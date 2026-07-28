@@ -15,6 +15,7 @@ function catalogCacheKey(params: CatalogParams): string {
   return JSON.stringify({
     busca: params.busca?.trim() || undefined,
     categoria_id: params.categoria_id,
+    sem_categoria: params.sem_categoria || undefined,
     somente_favoritos: params.somente_favoritos || undefined,
     favorito: params.favorito,
     ordenar_por: params.ordenar_por || 'criado_em',

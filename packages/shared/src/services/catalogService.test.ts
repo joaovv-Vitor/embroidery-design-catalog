@@ -42,4 +42,16 @@ describe('catalog service', () => {
 
     expect(patch).toHaveBeenCalledWith('/desenhos/18', { categoria_id: 5 })
   })
+
+  it('sends selected drawings to the bulk category endpoint', async () => {
+    const { api, patch } = createApiMock()
+    const service = createCatalogService(api)
+
+    await service.categorizeMany([4, 8, 15], 5)
+
+    expect(patch).toHaveBeenCalledWith('/desenhos/categoria-em-lote', {
+      desenho_ids: [4, 8, 15],
+      categoria_id: 5,
+    })
+  })
 })

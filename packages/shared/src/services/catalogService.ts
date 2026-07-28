@@ -2,6 +2,7 @@ import axios, { type AxiosInstance } from 'axios'
 
 import type {
   CatalogoResponse,
+  CategorizacaoLote,
   Categoria,
   DesenhoDetalhe,
   DesenhoLixeira,
@@ -64,6 +65,14 @@ export function createCatalogService(api: AxiosInstance) {
     async deleteDesignPermanently(id: number): Promise<void> { await api.delete(`/desenhos/${id}/permanente`, { data: { confirmar:true } }) },
     async favorite(id: number, favorito: boolean): Promise<DesenhoResumo> { return (await api.patch<DesenhoResumo>(`/desenhos/${id}/favorito`, { favorito })).data },
     async updateDesign(id: number, data: UpdateDesignData): Promise<DesenhoResumo> { return (await api.patch<DesenhoResumo>(`/desenhos/${id}`, data)).data },
+    async categorizeMany(desenhoIds: number[], categoriaId: number): Promise<CategorizacaoLote> {
+      return (
+        await api.patch<CategorizacaoLote>('/desenhos/categoria-em-lote', {
+          desenho_ids: desenhoIds,
+          categoria_id: categoriaId,
+        })
+      ).data
+    },
     async updateMatrix(id: number, data: UpdateMatrixData): Promise<MatrizAtualizada> { return (await api.patch<MatrizAtualizada>(`/matrizes/${id}`, data)).data },
     async downloadMatrix(downloadUrl: string): Promise<MatrixDownload> {
       try {

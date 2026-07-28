@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 CATALOG_DEFAULT_PAGE_SIZE = 12
 CATALOG_MAX_PAGE_SIZE = 50
@@ -75,3 +75,30 @@ class AtualizarDesenhoRequest(BaseModel):
 
 class AtualizarFavoritoRequest(BaseModel):
     favorito: bool
+
+
+class CategorizarDesenhosLoteRequest(BaseModel):
+    desenho_ids: list[int] = Field(min_length=1, max_length=500)
+    categoria_id: int = Field(ge=1)
+
+    @field_validator("desenho_ids")
+    @classmethod
+    def validar_desenho_ids(cls, desenho_ids: list[int]) -> list[int]:
+        if any(desenho_id < 1 for desenho_id in desenho_ids):
+            raise ValueError("Os IDs dos desenhos devem ser maiores que zero.")
+        if len(desenho_ids) != len(set(desenho_ids)):
+            raise ValueError("Cada desenho deve aparecer somente uma vez.")
+        return desenho_ids
+
+
+class FalhaCategorizacaoLoteResponse(BaseModel):
+    desenho_id: int
+    motivo: str
+
+
+class CategorizarDesenhosLoteResponse(BaseModel):
+    categoria_id: int
+    solicitados: int
+    atualizados: int
+    desenho_ids_atualizados: list[int]
+    falhas: list[FalhaCategorizacaoLoteResponse]

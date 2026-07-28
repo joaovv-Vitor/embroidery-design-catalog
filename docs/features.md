@@ -18,6 +18,8 @@ Este documento registra somente comportamentos presentes no código atual.
 - detalhes do desenho e suas variações de matriz;
 - dimensões, pontos, cores, origem e caminho relativo quando disponíveis;
 - edição de nome, categoria e dados de origem;
+- seleção de várias matrizes para aplicar uma categoria com confirmação e
+  resultado individual;
 - criação, edição e exclusão segura de categorias;
 - marcação e filtro de favoritos.
 

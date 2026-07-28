@@ -56,6 +56,11 @@ Windows com um dispositivo apropriado conectado.
 - [ ] **Sem categoria** lista somente matrizes pendentes e funciona junto com a busca.
 - [ ] Ao categorizar uma matriz filtrada, ela deixa a lista sem recarregar os demais cards.
 - [ ] Quando não houver pendências, a interface informa que todas as matrizes foram categorizadas.
+- [ ] O modo de seleção permite marcar e desmarcar vários cards.
+- [ ] Aplicar categoria em massa exige confirmação com nome e quantidade.
+- [ ] Somente os cards atualizados mudam ou deixam o filtro atual.
+- [ ] Falhas parciais identificam a matriz e não desfazem as demais atualizações.
+- [ ] Cancelar a seleção não altera nenhuma matriz.
 - [ ] **Carregar mais desenhos** não duplica cards.
 - [ ] Previews são carregados progressivamente e falhas exibem fallback.
 - [ ] Detalhes, edição, favorito e download funcionam.

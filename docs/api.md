@@ -16,6 +16,7 @@ Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 | Catálogo | `GET /catalogo/desenhos` | Pesquisa, filtros, ordenação e paginação. |
 | Categorias | `GET/POST /categorias`, `GET/PATCH/DELETE /categorias/{id}` | Gerenciamento das categorias. |
 | Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria e envio à lixeira. |
+| Classificação em lote | `PATCH /desenhos/categoria-em-lote` | Aplica uma categoria a até 500 desenhos selecionados. |
 | Favoritos | `PATCH /desenhos/{id}/favorito` | Favoritar ou desfavoritar. |
 | Lixeira | `GET /desenhos/lixeira`, `POST /desenhos/{id}/restaurar`, `DELETE /desenhos/{id}/permanente` | Recuperação e exclusão definitiva. |
 | Importações | `POST /importacoes/lotes`, `POST /importacoes/lotes/{id}/itens/{item_id}/arquivo`, `GET /importacoes/{id}` | Lotes retomáveis, arquivos e progresso. |
@@ -56,6 +57,22 @@ sendo aplicados pelo backend durante a paginação.
 ```bash
 curl "http://localhost:8000/api/v1/catalogo/desenhos?pagina=1&por_pagina=12"
 ```
+
+## Classificação em lote
+
+`PATCH /api/v1/desenhos/categoria-em-lote` recebe IDs únicos e uma categoria:
+
+```json
+{
+  "desenho_ids": [12, 18, 25],
+  "categoria_id": 4
+}
+```
+
+A categoria deve existir e podem ser enviados de 1 a 500 desenhos. Os desenhos
+ativos são atualizados na mesma transação. A resposta informa `atualizados`,
+`desenho_ids_atualizados` e uma falha individual para cada desenho inexistente
+ou que já esteja na lixeira.
 
 ## Importação em lote
 

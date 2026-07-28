@@ -15,8 +15,11 @@ from app.schemas.desenho import (
     AtualizarDesenhoRequest,
     AtualizarFavoritoRequest,
     CategoriaDetalheResponse,
+    CategorizarDesenhosLoteRequest,
+    CategorizarDesenhosLoteResponse,
     DesenhoDetalheResponse,
     DesenhoResumoResponse,
+    FalhaCategorizacaoLoteResponse,
     MatrizVariacaoResponse,
 )
 from app.schemas.lixeira import ConfirmarRemocaoRequest, DesenhoLixeiraResponse
@@ -152,6 +155,61 @@ async def visualizar_preview_lixeira(
         raise _storage_http_exception(error) from error
 
     return StreamingResponse(content, media_type=content_type or "image/png")
+
+
+@router.patch("/categoria-em-lote")
+async def categorizar_desenhos_em_lote(
+    dados: CategorizarDesenhosLoteRequest,
+    session: DbSession,
+) -> CategorizarDesenhosLoteResponse:
+    categoria = await session.scalar(
+        select(Categoria)
+        .where(Categoria.id == dados.categoria_id)
+        .with_for_update()
+    )
+    if categoria is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Categoria não encontrada.")
+
+    desenhos = list(
+        (
+            await session.scalars(
+                select(Desenho)
+                .where(
+                    Desenho.id.in_(dados.desenho_ids),
+                    Desenho.excluido_em.is_(None),
+                )
+                .order_by(Desenho.id)
+                .with_for_update()
+            )
+        ).all()
+    )
+    desenhos_por_id = {desenho.id: desenho for desenho in desenhos}
+    ids_atualizados: list[int] = []
+    falhas: list[FalhaCategorizacaoLoteResponse] = []
+
+    for desenho_id in dados.desenho_ids:
+        desenho = desenhos_por_id.get(desenho_id)
+        if desenho is None:
+            falhas.append(
+                FalhaCategorizacaoLoteResponse(
+                    desenho_id=desenho_id,
+                    motivo="Desenho não encontrado ou está na lixeira.",
+                )
+            )
+            continue
+        desenho.categoria_id = dados.categoria_id
+        ids_atualizados.append(desenho_id)
+
+    if ids_atualizados:
+        await session.commit()
+
+    return CategorizarDesenhosLoteResponse(
+        categoria_id=dados.categoria_id,
+        solicitados=len(dados.desenho_ids),
+        atualizados=len(ids_atualizados),
+        desenho_ids_atualizados=ids_atualizados,
+        falhas=falhas,
+    )
 
 
 @router.get("/{desenho_id}/preview")

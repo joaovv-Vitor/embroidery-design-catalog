@@ -15,8 +15,8 @@ Com exceção de `/health`, as rotas da aplicação usam o prefixo `/api/v1`.
 |---|---|---|
 | Catálogo | `GET /catalogo/desenhos` | Pesquisa, filtros, ordenação e paginação. |
 | Categorias | `GET/POST /categorias`, `GET/PATCH/DELETE /categorias/{id}` | Gerenciamento das categorias. |
-| Tags | `GET/POST /tags`, `GET/PATCH/DELETE /tags/{id}` | Gerenciamento dos termos complementares de organização. |
-| Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria/tags e envio à lixeira. |
+| Desenhos | `GET/PATCH/DELETE /desenhos/{id}` | Detalhes, edição de categoria e envio à lixeira. |
+| Classificação em lote | `PATCH /desenhos/categoria-em-lote` | Aplica uma categoria a até 500 desenhos selecionados. |
 | Favoritos | `PATCH /desenhos/{id}/favorito` | Favoritar ou desfavoritar. |
 | Lixeira | `GET /desenhos/lixeira`, `POST /desenhos/{id}/restaurar`, `DELETE /desenhos/{id}/permanente` | Recuperação e exclusão definitiva. |
 | Importações | `POST /importacoes/lotes`, `POST /importacoes/lotes/{id}/itens/{item_id}/arquivo`, `GET /importacoes/{id}` | Lotes retomáveis, arquivos e progresso. |
@@ -32,7 +32,7 @@ erro atualizados.
 Exemplo:
 
 ```http
-GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=12&busca=flor&categoria_id=2&tag_id=5&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
+GET /api/v1/catalogo/desenhos?pagina=1&por_pagina=12&busca=flor&sem_categoria=true&somente_favoritos=false&ordenar_por=criado_em&ordem=desc
 ```
 
 Parâmetros suportados:
@@ -41,7 +41,8 @@ Parâmetros suportados:
 - `por_pagina`: padrão 12, máximo 50;
 - `busca`: nome do desenho ou categoria, até 120 caracteres;
 - `categoria_id`: categoria principal;
-- `tag_id`: uma tag vinculada ao desenho;
+- `sem_categoria`: quando verdadeiro, retorna somente desenhos sem categoria e
+  tem precedência sobre `categoria_id`;
 - `somente_favoritos`: filtro booleano;
 - `ordenar_por`: `nome`, `criado_em` ou `atualizado_em`;
 - `ordem`: `asc` ou `desc`.
@@ -50,30 +51,28 @@ A resposta contém `itens`, `total`, `pagina`, `por_pagina`, `total_paginas` e
 `tem_mais`. A ordenação usa o ID como desempate para manter a paginação
 determinística.
 
-Os itens do catálogo e os detalhes retornam as tags vinculadas com `id` e
-`nome`. Busca, categoria, tag e favoritos podem ser combinados, e o filtro
-continua sendo aplicado pelo backend durante a paginação.
+Busca, categoria e favoritos podem ser combinados, e os filtros continuam
+sendo aplicados pelo backend durante a paginação.
 
 ```bash
 curl "http://localhost:8000/api/v1/catalogo/desenhos?pagina=1&por_pagina=12"
 ```
 
-## Tags e vínculos
+## Classificação em lote
 
-Os nomes das tags são obrigatórios e únicos após normalização de maiúsculas,
-minúsculas e espaços. Renomear uma tag preserva seus vínculos; a exclusão retorna
-conflito enquanto houver algum desenho associado.
-
-`PATCH /api/v1/desenhos/{id}` aceita `tag_ids`:
+`PATCH /api/v1/desenhos/categoria-em-lote` recebe IDs únicos e uma categoria:
 
 ```json
 {
-  "tag_ids": [2, 5, 9]
+  "desenho_ids": [12, 18, 25],
+  "categoria_id": 4
 }
 ```
 
-O campo omitido preserva as tags existentes. Uma lista vazia remove todos os
-vínculos do desenho sem excluir as tags do sistema.
+A categoria deve existir e podem ser enviados de 1 a 500 desenhos. Os desenhos
+ativos são atualizados na mesma transação. A resposta informa `atualizados`,
+`desenho_ids_atualizados` e uma falha individual para cada desenho inexistente
+ou que já esteja na lixeira.
 
 ## Importação em lote
 

@@ -5,8 +5,7 @@ import {
   Menu,
   Scissors,
   ShieldCheck,
-  Tag,
-  Tags,
+  Shapes,
   Trash2,
   Upload,
   X,
@@ -17,8 +16,7 @@ const open = ref(false)
 const items = [
   ['/', 'Catálogo', LibraryBig],
   ['/importar', 'Importar matrizes', Upload],
-  ['/categorias', 'Categorias', Tags],
-  ['/tags', 'Tags', Tag],
+  ['/categorias', 'Categorias', Shapes],
   ['/vitrines', 'Vitrines compartilhadas', GalleryHorizontalEnd],
   ['/lixeira', 'Lixeira', Trash2],
 ] as const

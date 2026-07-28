@@ -127,21 +127,6 @@ onBeforeUnmount(() => {
         {{ design.categoria.nome }}
       </span>
       <span v-else class="mt-3 block text-xs text-muted">Sem categoria</span>
-      <div v-if="design.tags.length" class="mt-3 flex flex-wrap gap-1.5" aria-label="Tags do desenho">
-        <span
-          v-for="tag in design.tags.slice(0, 3)"
-          :key="tag.id"
-          class="rounded-full bg-purple/10 px-2.5 py-1 text-[11px] font-medium text-purple"
-        >
-          #{{ tag.nome }}
-        </span>
-        <span
-          v-if="design.tags.length > 3"
-          class="rounded-full border border-line px-2.5 py-1 text-[11px] text-muted"
-        >
-          +{{ design.tags.length - 3 }}
-        </span>
-      </div>
     </div>
   </article>
 </template>

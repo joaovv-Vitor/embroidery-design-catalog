@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { AlertCircle, Edit3, Plus, Save, Tag, Trash2, X } from 'lucide-vue-next'
+import { AlertCircle, Edit3, Plus, Save, Shapes, Trash2, X } from 'lucide-vue-next'
 
 import type { Categoria } from '@catalogo-bordados/shared'
 import { apiErrorMessage } from '@catalogo-bordados/shared'
@@ -161,7 +161,7 @@ onMounted(loadCategories)
     </div>
 
     <div v-else-if="!categories.length" class="mt-9 rounded-3xl border border-line bg-white p-12 text-center">
-      <Tag class="mx-auto text-sage" :size="46" />
+      <Shapes class="mx-auto text-sage" :size="46" />
       <h2 class="mt-4 font-serif text-2xl text-purple">Nenhuma categoria cadastrada</h2>
       <p class="mt-2 text-sm text-muted">Crie a primeira categoria para começar a organizar o catálogo.</p>
       <button class="primary-button mt-6" @click="openCreateForm">
@@ -182,7 +182,7 @@ onMounted(loadCategories)
               class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
               :style="{ backgroundColor: category.cor || DEFAULT_COLOR }"
             >
-              <Tag :size="21" />
+              <Shapes :size="21" />
             </span>
             <div class="min-w-0">
               <h2 class="truncate font-semibold text-purple">{{ category.nome }}</h2>

@@ -3,22 +3,24 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   FolderOpen,
+  FolderInput,
   GalleryHorizontalEnd,
+  ListChecks,
   RefreshCw,
   Search,
   Star,
-  Tag as TagIcon,
   Upload,
   X,
 } from 'lucide-vue-next'
 
-import type { Categoria, DesenhoCard, DesenhoDetalhe, Tag, VitrineCriada } from '@catalogo-bordados/shared'
+import type { Categoria, DesenhoCard, DesenhoDetalhe, VitrineCriada } from '@catalogo-bordados/shared'
 import { apiErrorMessage, createLatestRequestGuard } from '@catalogo-bordados/shared'
 import { catalogService } from '@catalogo-runtime/services/catalogService'
 import { catalogStore } from '@catalogo-runtime/services/catalogStore'
 import { showcaseService } from '@catalogo-runtime/services/showcaseService'
 import { copyText, shareOnWhatsApp } from '@catalogo-runtime/utils/share'
 
+import BulkCategoryModal from '../components/catalog/BulkCategoryModal.vue'
 import DesignCard from '../components/catalog/DesignCard.vue'
 import DesignEditModal from '../components/catalog/DesignEditModal.vue'
 import DesignModal from '../components/catalog/DesignModal.vue'
@@ -35,7 +37,6 @@ const router = useRouter()
 const catalogPageSize = catalogPageSizeForWidth(window.innerWidth)
 const items = ref<DesenhoCard[]>([])
 const categories = ref<Categoria[]>([])
-const tags = ref<Tag[]>([])
 const total = ref(0)
 const loading = ref(true)
 const loadingMore = ref(false)
@@ -43,7 +44,7 @@ const error = ref('')
 const loadMoreError = ref('')
 const query = ref('')
 const selectedCategory = ref<number | null>(null)
-const selectedTag = ref<number | null>(null)
+const uncategorizedOnly = ref(false)
 const favoritesOnly = ref(false)
 const detail = ref<DesenhoDetalhe | null>(null)
 const detailLoading = ref(false)
@@ -55,6 +56,17 @@ const favoritePendingIds = ref<Set<number>>(new Set())
 const favoriteFeedback = ref('')
 const selectionMode = ref(false)
 const selected = ref<Map<number, DesenhoCard>>(new Map())
+const bulkCategoryId = ref('')
+const bulkCategoryModalOpen = ref(false)
+const bulkCategoryLoading = ref(false)
+const bulkCategoryError = ref('')
+const bulkCategoryUpdatedCount = ref<number | null>(null)
+const bulkCategoryFailures = ref<Array<{
+  desenho_id: number
+  nome: string
+  motivo: string
+}>>([])
+const bulkCategoryRequestedCount = ref(0)
 const creatingShowcase = ref(false)
 const createModalOpen = ref(false)
 const createError = ref('')
@@ -71,15 +83,29 @@ const catalogRequestGuard = createLatestRequestGuard()
 
 const visibleItems = computed(() => items.value)
 const visibleTotal = computed(() => total.value)
+const resultLabel = computed(() => {
+  if (uncategorizedOnly.value) {
+    return visibleTotal.value === 1 ? 'matriz sem categoria' : 'matrizes sem categoria'
+  }
+  return visibleTotal.value === 1 ? 'desenho encontrado' : 'desenhos encontrados'
+})
+const showAllCategorizedMessage = computed(() =>
+  uncategorizedOnly.value
+  && !query.value.trim()
+  && !favoritesOnly.value,
+)
 
 const selectedDesigns = computed(() => Array.from(selected.value.values()))
+const bulkSelectedCategory = computed(() =>
+  categories.value.find((category) => category.id === Number(bulkCategoryId.value)) ?? null,
+)
 
 const hasActiveFilters = computed(() =>
   Boolean(
     query.value.trim()
     || favoritesOnly.value
     || selectedCategory.value !== null
-    || selectedTag.value !== null,
+    || uncategorizedOnly.value
   ),
 )
 
@@ -94,7 +120,7 @@ async function loadCatalog(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
-      tag_id: selectedTag.value ?? undefined,
+      sem_categoria: uncategorizedOnly.value || undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: 1,
       por_pagina: catalogPageSize,
@@ -124,7 +150,7 @@ async function loadMore(): Promise<void> {
     const result = await catalogStore.getCatalog({
       busca: query.value.trim() || undefined,
       categoria_id: selectedCategory.value ?? undefined,
-      tag_id: selectedTag.value ?? undefined,
+      sem_categoria: uncategorizedOnly.value || undefined,
       somente_favoritos: favoritesOnly.value || undefined,
       pagina: page.value + 1,
       por_pagina: catalogPageSize,
@@ -165,14 +191,6 @@ async function loadCategories(): Promise<void> {
   }
 }
 
-async function loadTags(): Promise<void> {
-  try {
-    tags.value = await catalogStore.getTags()
-  } catch {
-    // O catálogo e a edição continuam disponíveis com os dados já carregados.
-  }
-}
-
 function scheduleSearch(): void {
   catalogRequestGuard.cancel()
   window.clearTimeout(searchTimer)
@@ -185,12 +203,18 @@ function clearSearch(): void {
 
 function selectAll(): void {
   selectedCategory.value = null
-  selectedTag.value = null
+  uncategorizedOnly.value = false
   favoritesOnly.value = false
 }
 
 function selectCategory(categoryId: number): void {
   selectedCategory.value = categoryId
+  uncategorizedOnly.value = false
+}
+
+function selectUncategorized(): void {
+  selectedCategory.value = null
+  uncategorizedOnly.value = true
 }
 
 function toggleFavoritesFilter(): void {
@@ -199,12 +223,20 @@ function toggleFavoritesFilter(): void {
 
 function startSelection(): void {
   selectionMode.value = true
+  bulkCategoryId.value = ''
+  bulkCategoryUpdatedCount.value = null
+  bulkCategoryFailures.value = []
   closeDetail()
 }
 
 function cancelSelection(): void {
   selectionMode.value = false
   selected.value = new Map()
+  bulkCategoryId.value = ''
+  bulkCategoryModalOpen.value = false
+  bulkCategoryError.value = ''
+  bulkCategoryUpdatedCount.value = null
+  bulkCategoryFailures.value = []
   createModalOpen.value = false
   createError.value = ''
 }
@@ -226,6 +258,88 @@ function openCreateShowcase(): void {
   if (!selectedDesigns.value.length) return
   createError.value = ''
   createModalOpen.value = true
+}
+
+function openBulkCategoryConfirmation(): void {
+  if (!selectedDesigns.value.length || bulkSelectedCategory.value === null) return
+  bulkCategoryRequestedCount.value = selectedDesigns.value.length
+  bulkCategoryError.value = ''
+  bulkCategoryUpdatedCount.value = null
+  bulkCategoryFailures.value = []
+  bulkCategoryModalOpen.value = true
+}
+
+function closeBulkCategoryModal(): void {
+  if (bulkCategoryLoading.value) return
+  bulkCategoryModalOpen.value = false
+  bulkCategoryError.value = ''
+  bulkCategoryUpdatedCount.value = null
+  bulkCategoryFailures.value = []
+}
+
+async function applyBulkCategory(): Promise<void> {
+  const category = bulkSelectedCategory.value
+  if (category === null || !selectedDesigns.value.length) return
+
+  const selectionSnapshot = new Map(selected.value)
+  bulkCategoryLoading.value = true
+  bulkCategoryError.value = ''
+
+  try {
+    const result = await catalogService.categorizeMany(
+      Array.from(selectionSnapshot.keys()),
+      category.id,
+    )
+    const updatedIds = new Set(result.desenho_ids_atualizados)
+    const updatedCategory = {
+      id: category.id,
+      nome: category.nome,
+      cor: category.cor,
+      icone: category.icone,
+    }
+    const updatedItems: DesenhoCard[] = []
+    let removedCount = 0
+
+    for (const item of items.value) {
+      if (!updatedIds.has(item.id)) {
+        updatedItems.push(item)
+        continue
+      }
+
+      const updatedItem = { ...item, categoria: updatedCategory }
+      if (matchesCurrentFilters(updatedItem)) updatedItems.push(updatedItem)
+      else removedCount += 1
+    }
+
+    items.value = updatedItems
+    total.value = Math.max(0, total.value - removedCount)
+    hasMore.value = items.value.length < total.value
+    catalogStore.invalidateCatalog()
+
+    const remainingSelection = new Map(selected.value)
+    for (const desenhoId of updatedIds) remainingSelection.delete(desenhoId)
+    selected.value = remainingSelection
+
+    bulkCategoryUpdatedCount.value = result.atualizados
+    bulkCategoryFailures.value = result.falhas.map((failure) => ({
+      ...failure,
+      nome: selectionSnapshot.get(failure.desenho_id)?.nome ?? `Matriz #${failure.desenho_id}`,
+    }))
+
+    if (!result.falhas.length) selectionMode.value = false
+
+    if (removedCount > 0 && hasMore.value) {
+      page.value = 0
+      void loadMore()
+    }
+  } catch (requestError) {
+    bulkCategoryError.value = apiErrorMessage(
+      requestError,
+      'Não foi possível aplicar a categoria às matrizes selecionadas.',
+    )
+  } finally {
+    bulkCategoryLoading.value = false
+  }
 }
 
 async function createShowcase(data: { titulo?: string; nome_cliente?: string | null }): Promise<void> {
@@ -334,7 +448,7 @@ function matchesCurrentFilters(design: DesenhoCard): boolean {
     matchesQuery
     && (!favoritesOnly.value || design.favorito)
     && (selectedCategory.value === null || design.categoria?.id === selectedCategory.value)
-    && (selectedTag.value === null || design.tags.some((tag) => tag.id === selectedTag.value)),
+    && (!uncategorizedOnly.value || design.categoria === null),
   )
 }
 
@@ -373,7 +487,6 @@ async function handleEditSaved(): Promise<void> {
     nome: updatedDetail.nome,
     favorito: updatedDetail.favorito,
     categoria: updatedDetail.categoria,
-    tags: updatedDetail.tags,
     preview_url: updatedDetail.preview_url,
   }
 
@@ -387,7 +500,7 @@ async function handleEditSaved(): Promise<void> {
 }
 
 watch(query, scheduleSearch)
-watch([favoritesOnly, selectedCategory, selectedTag], loadCatalog)
+watch([favoritesOnly, selectedCategory, uncategorizedOnly], loadCatalog)
 watch(loadMoreSentinel, syncLoadMoreObserver)
 watch([hasMore, loading, loadingMore], async () => {
   await nextTick()
@@ -408,7 +521,6 @@ onMounted(() => {
 
   loadCatalog()
   loadCategories()
-  loadTags()
 })
 
 onBeforeUnmount(() => {
@@ -432,8 +544,8 @@ onBeforeUnmount(() => {
           class="inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 py-3 font-semibold text-purple shadow-sm transition hover:bg-cream"
           @click="startSelection"
         >
-          <GalleryHorizontalEnd :size="19" />
-          Criar vitrine
+          <ListChecks :size="19" />
+          Selecionar matrizes
         </button>
         <button v-else class="rounded-xl border border-line bg-white px-5 py-3 font-semibold text-purple" @click="cancelSelection">
           Cancelar seleção
@@ -469,7 +581,7 @@ onBeforeUnmount(() => {
 
       <p class="whitespace-nowrap text-sm text-muted" aria-live="polite">
         <strong class="text-purple">{{ visibleTotal }}</strong>
-        {{ visibleTotal === 1 ? 'desenho encontrado' : 'desenhos encontrados' }}
+        {{ resultLabel }}
       </p>
     </div>
 
@@ -477,13 +589,25 @@ onBeforeUnmount(() => {
       <button
         :class="[
           'rounded-full px-4 py-2 text-sm font-medium transition',
-          selectedCategory === null && selectedTag === null && !favoritesOnly
+          selectedCategory === null && !uncategorizedOnly && !favoritesOnly
             ? 'bg-terracotta text-white'
             : 'border border-line bg-white text-muted',
         ]"
         @click="selectAll"
       >
         Todos
+      </button>
+      <button
+        :class="[
+          'rounded-full px-4 py-2 text-sm font-medium transition',
+          uncategorizedOnly
+            ? 'bg-terracotta text-white'
+            : 'border border-line bg-white text-muted',
+        ]"
+        :aria-pressed="uncategorizedOnly"
+        @click="selectUncategorized"
+      >
+        Sem categoria
       </button>
       <button
         v-for="category in categories"
@@ -508,32 +632,6 @@ onBeforeUnmount(() => {
       >
         <Star :size="16" :class="favoritesOnly ? 'fill-white' : ''" />
         Favoritos
-      </button>
-    </div>
-
-    <div v-if="tags.length" class="mt-4 flex flex-wrap items-center gap-3">
-      <label class="inline-flex items-center gap-2 text-sm font-medium text-purple">
-        <TagIcon :size="17" class="text-sage" />
-        Filtrar por tag
-        <select
-          v-model="selectedTag"
-          class="rounded-xl border border-line bg-white px-3 py-2 text-sm font-normal text-ink"
-          aria-label="Filtrar catálogo por tag"
-        >
-          <option :value="null">Todas as tags</option>
-          <option v-for="tag in tags" :key="tag.id" :value="tag.id">
-            {{ tag.nome }}
-          </option>
-        </select>
-      </label>
-      <button
-        v-if="selectedTag !== null"
-        type="button"
-        class="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-muted transition hover:bg-white hover:text-purple"
-        @click="selectedTag = null"
-      >
-        <X :size="15" />
-        Limpar tag
       </button>
     </div>
 
@@ -565,10 +663,22 @@ onBeforeUnmount(() => {
     >
       <FolderOpen class="mx-auto text-sage" :size="42" />
       <h2 class="mt-4 font-serif text-2xl text-purple">
-        {{ hasActiveFilters ? 'Nenhum desenho encontrado' : 'Seu catálogo está esperando o primeiro bordado' }}
+        {{
+          showAllCategorizedMessage
+            ? 'Todas as matrizes já foram categorizadas'
+            : hasActiveFilters
+              ? 'Nenhum desenho encontrado'
+              : 'Seu catálogo está esperando o primeiro bordado'
+        }}
       </h2>
       <p class="mt-2 text-sm text-muted">
-        {{ hasActiveFilters ? 'Tente ajustar sua busca ou os filtros.' : 'Importe uma matriz .PES para começar.' }}
+        {{
+          showAllCategorizedMessage
+            ? 'Não há matrizes pendentes de organização.'
+            : hasActiveFilters
+              ? 'Tente ajustar sua busca ou os filtros.'
+              : 'Importe uma matriz .PES para começar.'
+        }}
       </p>
     </div>
 
@@ -628,7 +738,6 @@ onBeforeUnmount(() => {
     v-if="detail && editingDetail"
     :design="detail"
     :categories="categories"
-    :tags="tags"
     @close="editingDetail = false"
     @saved="handleEditSaved"
   />
@@ -652,20 +761,67 @@ onBeforeUnmount(() => {
 
   <div
     v-if="selectionMode"
-    class="fixed bottom-4 left-4 right-4 z-50 flex flex-col items-center justify-between gap-3 rounded-2xl border border-line bg-white p-4 shadow-2xl sm:flex-row md:left-[16rem] md:right-6 lg:px-6"
-    role="status"
-    aria-live="polite"
+    class="fixed bottom-4 left-4 right-4 z-50 flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 shadow-2xl md:left-[16rem] md:right-6 lg:flex-row lg:items-center lg:px-6"
   >
-    <div>
+    <div class="shrink-0" aria-live="polite">
       <strong class="text-purple">{{ selectedDesigns.length }}</strong>
-      <span class="ml-1 text-sm text-muted">{{ selectedDesigns.length === 1 ? 'desenho selecionado' : 'desenhos selecionados' }}</span>
+      <span class="ml-1 text-sm text-muted">{{ selectedDesigns.length === 1 ? 'matriz selecionada' : 'matrizes selecionadas' }}</span>
     </div>
-    <button class="primary-button w-full sm:w-auto" :disabled="!selectedDesigns.length" @click="openCreateShowcase">
-      <GalleryHorizontalEnd :size="18" />
-      Criar vitrine com {{ selectedDesigns.length }} {{ selectedDesigns.length === 1 ? 'desenho' : 'desenhos' }}
-    </button>
+    <div class="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
+      <label class="min-w-0 flex-1">
+        <span class="sr-only">Categoria para as matrizes selecionadas</span>
+        <select
+          v-model="bulkCategoryId"
+          class="field !py-2.5"
+          :disabled="!selectedDesigns.length"
+        >
+          <option value="">Escolha uma categoria</option>
+          <option v-for="category in categories" :key="category.id" :value="String(category.id)">
+            {{ category.nome }}
+          </option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="primary-button whitespace-nowrap !px-4 !py-2.5"
+        :disabled="!selectedDesigns.length || !bulkSelectedCategory"
+        @click="openBulkCategoryConfirmation"
+      >
+        <FolderInput :size="18" />
+        Aplicar categoria
+      </button>
+    </div>
+    <div class="flex flex-col gap-2 sm:flex-row">
+      <button
+        type="button"
+        class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-line px-4 py-2.5 font-semibold text-purple"
+        :disabled="!selectedDesigns.length"
+        @click="openCreateShowcase"
+      >
+        <GalleryHorizontalEnd :size="18" />
+        Criar vitrine
+      </button>
+      <button
+        type="button"
+        class="rounded-xl border border-line px-4 py-2.5 font-semibold text-muted"
+        @click="cancelSelection"
+      >
+        Cancelar
+      </button>
+    </div>
   </div>
 
+  <BulkCategoryModal
+    v-if="bulkCategoryModalOpen && bulkSelectedCategory"
+    :category-name="bulkSelectedCategory.nome"
+    :count="bulkCategoryRequestedCount"
+    :loading="bulkCategoryLoading"
+    :error="bulkCategoryError"
+    :updated-count="bulkCategoryUpdatedCount"
+    :failures="bulkCategoryFailures"
+    @cancel="closeBulkCategoryModal"
+    @confirm="applyBulkCategory"
+  />
   <ShowcaseCreateModal
     v-if="createModalOpen"
     :designs="selectedDesigns"

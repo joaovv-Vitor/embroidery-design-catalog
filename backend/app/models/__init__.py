@@ -6,7 +6,6 @@ from app.models.item_importacao import ItemImportacao
 from app.models.item_vitrine import ItemVitrine
 from app.models.matriz import Matriz
 from app.models.origem_importacao import OrigemImportacao
-from app.models.tag import Tag
 from app.models.vitrine import Vitrine
 
 __all__ = [
@@ -18,6 +17,5 @@ __all__ = [
     "ItemVitrine",
     "Matriz",
     "OrigemImportacao",
-    "Tag",
     "Vitrine",
 ]

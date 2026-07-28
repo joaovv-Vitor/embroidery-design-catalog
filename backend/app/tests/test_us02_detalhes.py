@@ -34,10 +34,6 @@ def test_drawing_detail_includes_variation_and_origin_metadata() -> None:
         favorito=True,
         descricao="Matriz de zebra",
         categoria=categoria,
-        tags=[
-            SimpleNamespace(id=5, nome="Infantil"),
-            SimpleNamespace(id=2, nome="Páscoa"),
-        ],
         imagem_preview_chave="previews/zebra.png",
         matrizes=[matriz],
     )
@@ -46,6 +42,5 @@ def test_drawing_detail_includes_variation_and_origin_metadata() -> None:
 
     assert response.preview_url == "/api/v1/desenhos/1/preview"
     assert response.categoria.nome == "Animais"
-    assert [tag.nome for tag in response.tags] == ["Infantil", "Páscoa"]
     assert response.matrizes[0].origem_identificacao == "Pendrive Azul"
     assert response.matrizes[0].download_url == "/api/v1/matrizes/3/download"

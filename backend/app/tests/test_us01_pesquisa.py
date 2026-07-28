@@ -19,6 +19,7 @@ def test_catalog_search_parameters_are_documented() -> None:
     assert {
         "busca",
         "categoria_id",
+        "sem_categoria",
         "somente_favoritos",
         "ordenar_por",
         "ordem",
@@ -57,10 +58,6 @@ def test_catalog_card_exposes_preview_name_and_category() -> None:
         nome="Zebra",
         favorito=False,
         categoria=categoria,
-        tags=[
-            SimpleNamespace(id=3, nome="Zebra"),
-            SimpleNamespace(id=2, nome="Animais"),
-        ],
         imagem_preview_chave="previews/zebra.png",
     )
 
@@ -68,7 +65,6 @@ def test_catalog_card_exposes_preview_name_and_category() -> None:
 
     assert card.nome == "Zebra"
     assert card.categoria.nome == "Animais"
-    assert [tag.nome for tag in card.tags] == ["Animais", "Zebra"]
     assert card.preview_url == "/api/v1/desenhos/1/preview"
 
 

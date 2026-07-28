@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { AlertCircle, Save, X } from 'lucide-vue-next'
 
-import type { Categoria, DesenhoDetalhe, Tag } from '@catalogo-bordados/shared'
+import type { Categoria, DesenhoDetalhe } from '@catalogo-bordados/shared'
 import { apiErrorMessage } from '@catalogo-bordados/shared'
 import { catalogService } from '@catalogo-runtime/services/catalogService'
 
@@ -11,7 +11,6 @@ import LoadingSpinner from '../ui/LoadingSpinner.vue'
 const props = defineProps<{
   design: DesenhoDetalhe
   categories: Categoria[]
-  tags: Tag[]
 }>()
 
 const emit = defineEmits<{
@@ -21,16 +20,6 @@ const emit = defineEmits<{
 
 const name = ref(props.design.nome)
 const categoryId = ref(props.design.categoria_id === null ? '' : String(props.design.categoria_id))
-const selectedTagIds = ref(props.design.tags.map((tag) => tag.id))
-const availableTags = computed(() => {
-  const tagsById = new Map(props.tags.map((tag) => [tag.id, tag]))
-  for (const tag of props.design.tags) {
-    if (!tagsById.has(tag.id)) tagsById.set(tag.id, { ...tag, criado_em: '' })
-  }
-  return Array.from(tagsById.values()).sort((first, second) =>
-    first.nome.localeCompare(second.nome, 'pt-BR', { sensitivity: 'base' }),
-  )
-})
 const matrices = ref(
   props.design.matrizes.map((matrix) => ({
     id: matrix.id,
@@ -61,7 +50,6 @@ async function save(): Promise<void> {
     await catalogService.updateDesign(props.design.id, {
       nome: normalizedName,
       categoria_id: categoryId.value ? Number(categoryId.value) : null,
-      tag_ids: selectedTagIds.value,
     })
 
     for (const matrix of matrices.value) {
@@ -133,31 +121,6 @@ onBeforeUnmount(() => {
             </option>
           </select>
         </label>
-        <fieldset class="sm:col-span-2">
-          <legend class="text-sm font-medium text-purple">Tags</legend>
-          <p class="mt-1 text-xs text-muted">
-            Selecione quantas tags forem necessárias ou deixe o desenho sem tags.
-          </p>
-          <div v-if="availableTags.length" class="mt-3 flex flex-wrap gap-2">
-            <label
-              v-for="tag in availableTags"
-              :key="tag.id"
-              class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-2 text-sm text-purple transition has-[:checked]:border-terracotta has-[:checked]:bg-[#F8E7E0]"
-            >
-              <input
-                v-model="selectedTagIds"
-                type="checkbox"
-                :value="tag.id"
-                class="h-4 w-4 accent-terracotta"
-                :disabled="saving"
-              />
-              {{ tag.nome }}
-            </label>
-          </div>
-          <p v-else class="mt-3 rounded-xl bg-cream p-4 text-sm text-muted">
-            Nenhuma tag cadastrada. Você poderá adicionar tags depois.
-          </p>
-        </fieldset>
       </div>
 
       <div class="mt-8">

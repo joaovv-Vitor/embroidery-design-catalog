@@ -5,8 +5,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from app.db.session import DbSession
-from app.models import Categoria, Desenho, Tag
-from app.models.tag import normalizar_nome_tag
+from app.models import Categoria, Desenho
 from app.schemas.desenho import (
     CATALOG_DEFAULT_PAGE_SIZE,
     CATALOG_MAX_PAGE_SIZE,
@@ -16,7 +15,6 @@ from app.schemas.desenho import (
     CategoriaDetalheResponse,
     DesenhoCardResponse,
 )
-from app.schemas.tag import TagResumoResponse
 
 router = APIRouter(prefix="/catalogo", tags=["catálogo"])
 
@@ -33,19 +31,11 @@ def _categoria_detalhe(desenho: Desenho) -> CategoriaDetalheResponse | None:
 
 
 def _card_desenho(desenho: Desenho) -> DesenhoCardResponse:
-    tags = sorted(
-        desenho.tags,
-        key=lambda tag: (normalizar_nome_tag(tag.nome), tag.id),
-    )
     return DesenhoCardResponse(
         id=desenho.id,
         nome=desenho.nome,
         favorito=desenho.favorito,
         categoria=_categoria_detalhe(desenho),
-        tags=[
-            TagResumoResponse(id=tag.id, nome=tag.nome)
-            for tag in tags
-        ],
         preview_url=f"/api/v1/desenhos/{desenho.id}/preview" if desenho.imagem_preview_chave else None,
     )
 
@@ -53,10 +43,6 @@ def _card_desenho(desenho: Desenho) -> DesenhoCardResponse:
 def _filtro_busca(termo: str):
     termo_like = f"%{termo}%"
     return or_(Desenho.nome.ilike(termo_like), Categoria.nome.ilike(termo_like))
-
-
-def _filtro_tag(tag_id: int):
-    return Desenho.tags.any(Tag.id == tag_id)
 
 
 def _ordenacao_catalogo(
@@ -85,10 +71,15 @@ async def pesquisar_desenhos(
         int | None,
         Query(ge=1, description="Filtra desenhos pela categoria principal."),
     ] = None,
-    tag_id: Annotated[
-        int | None,
-        Query(ge=1, description="Filtra desenhos vinculados à tag informada."),
-    ] = None,
+    sem_categoria: Annotated[
+        bool,
+        Query(
+            description=(
+                "Quando verdadeiro, retorna somente desenhos sem categoria "
+                "e ignora categoria_id."
+            ),
+        ),
+    ] = False,
     somente_favoritos: Annotated[
         bool,
         Query(description="Quando verdadeiro, retorna somente desenhos favoritos."),
@@ -122,10 +113,10 @@ async def pesquisar_desenhos(
     termo = busca.strip() if busca else None
     if termo:
         filtros.append(_filtro_busca(termo))
-    if categoria_id is not None:
+    if sem_categoria:
+        filtros.append(Desenho.categoria_id.is_(None))
+    elif categoria_id is not None:
         filtros.append(Desenho.categoria_id == categoria_id)
-    if tag_id is not None:
-        filtros.append(_filtro_tag(tag_id))
     if favorito is not None:
         filtros.append(Desenho.favorito.is_(favorito))
     elif somente_favoritos:
@@ -140,7 +131,6 @@ async def pesquisar_desenhos(
         .outerjoin(Desenho.categoria)
         .options(
             selectinload(Desenho.categoria),
-            selectinload(Desenho.tags),
         )
         .where(*filtros)
         .order_by(*ordenacao)

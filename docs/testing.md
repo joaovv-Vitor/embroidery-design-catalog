@@ -51,8 +51,16 @@ Windows com um dispositivo apropriado conectado.
 ### Catálogo e organização
 
 - [ ] A primeira consulta carrega no máximo 12 desenhos em telas maiores e 8 em telas menores.
-- [ ] Pesquisa, categoria, tag, favoritos e ordenação retornam resultados corretos.
-- [ ] Categoria, uma tag e favoritos podem ser combinados na mesma consulta.
+- [ ] Pesquisa, categoria, favoritos e ordenação retornam resultados corretos.
+- [ ] Categoria e favoritos podem ser combinados na mesma consulta.
+- [ ] **Sem categoria** lista somente matrizes pendentes e funciona junto com a busca.
+- [ ] Ao categorizar uma matriz filtrada, ela deixa a lista sem recarregar os demais cards.
+- [ ] Quando não houver pendências, a interface informa que todas as matrizes foram categorizadas.
+- [ ] O modo de seleção permite marcar e desmarcar vários cards.
+- [ ] Aplicar categoria em massa exige confirmação com nome e quantidade.
+- [ ] Somente os cards atualizados mudam ou deixam o filtro atual.
+- [ ] Falhas parciais identificam a matriz e não desfazem as demais atualizações.
+- [ ] Cancelar a seleção não altera nenhuma matriz.
 - [ ] **Carregar mais desenhos** não duplica cards.
 - [ ] Previews são carregados progressivamente e falhas exibem fallback.
 - [ ] Detalhes, edição, favorito e download funcionam.
@@ -72,17 +80,11 @@ Windows com um dispositivo apropriado conectado.
 - [ ] O relatório separa importados, duplicados, inválidos e erros com seus motivos.
 - [ ] Repetir arquivos já importados produz status duplicado sem criar novos desenhos.
 - [ ] Origem e caminho relativo aparecem nos detalhes quando informados.
-- [ ] A importação continua funcionando sem exigir ou atribuir tags.
 
-### Categorias, tags e lixeira
+### Categorias e lixeira
 
 - [ ] É possível criar, editar e listar categorias.
 - [ ] Categoria vinculada não pode ser excluída.
-- [ ] É possível criar, editar, excluir e listar tags no site e no aplicativo.
-- [ ] Tags duplicadas, desconsiderando caixa e espaços extras, são rejeitadas.
-- [ ] Uma tag vinculada não pode ser excluída.
-- [ ] Um desenho aceita nenhuma, uma ou várias tags durante a edição.
-- [ ] Remover o vínculo não exclui a tag e as tags aparecem no card e nos detalhes.
 - [ ] Remoção exige confirmação e envia o desenho à lixeira.
 - [ ] A lixeira mostra preview, restaura dentro do prazo e exclui definitivamente.
 

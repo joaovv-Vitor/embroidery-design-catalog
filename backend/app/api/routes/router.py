@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.api.routes.v1.auth import router as auth_router
 from app.api.routes.v1.catalogo import router as catalogo_router
 from app.api.routes.v1.categorias import router as categorias_router
 from app.api.routes.v1.desenhos import router as desenhos_router
@@ -9,6 +10,7 @@ from app.api.routes.v1.vitrines import router as vitrines_router
 from app.api.routes.v1.vitrines_admin import router as vitrines_admin_router
 
 api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(auth_router)
 api_router.include_router(catalogo_router)
 api_router.include_router(categorias_router)
 api_router.include_router(desenhos_router)

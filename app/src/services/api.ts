@@ -37,11 +37,16 @@ export async function loadApiAsset(
     throw new Error('O preview informado não pertence à API configurada.')
   }
 
-  const response = await api.get<Blob>(assetUrl.toString(), {
-    responseType: 'blob',
+  const response = await api.get<ArrayBuffer>(assetUrl.toString(), {
+    responseType: 'arraybuffer',
     signal,
   })
-  return URL.createObjectURL(response.data)
+  const responseContentType = response.headers['content-type']
+  const contentType = typeof responseContentType === 'string'
+    ? responseContentType
+    : 'image/png'
+  const image = new Blob([response.data], { type: contentType })
+  return URL.createObjectURL(image)
 }
 
 export function releaseApiAsset(url: string): void {

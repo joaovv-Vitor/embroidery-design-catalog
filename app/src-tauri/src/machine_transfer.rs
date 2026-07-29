@@ -336,11 +336,6 @@ fn ensure_same_removable_drive(root: &Path, expected_serial: u32) -> Result<(), 
 }
 
 #[cfg(not(windows))]
-fn ensure_removable_drive(_root: &Path) -> Result<(), String> {
-    Err("O envio para máquina está disponível somente no Windows.".to_string())
-}
-
-#[cfg(not(windows))]
 fn ensure_same_removable_drive(_root: &Path, _expected_serial: u32) -> Result<(), String> {
     Err("O envio para máquina está disponível somente no Windows.".to_string())
 }
